@@ -123,3 +123,29 @@ for name, mark in MARKS:
                 + text('LEGAL', 232, 182, 42, sub, track=sub_track))
         (OUT / f'{name}-{tone}.svg').write_text(svg(232 + w + 12, 200, body))
 print(len(list(OUT.glob('*.svg'))), 'files')
+
+
+def animated():
+    """Header logo with every part separate, so style.css can build it piece by piece."""
+    cols = [f'<path class="col" style="--i:{i}" d="M{x} 78h24v7h-4v66h4v8h-24v-8h4v-66h-4z"/>' for i, x in enumerate((34, 70, 106, 142))]
+    roof = '<path class="roof" d="M100 22 184 62v9H16v-9zM100 36 48 61h104z" fill-rule="evenodd"/>'
+    base = '<path class="base" d="M22 164h156v9H22zM12 177h176v10H12z"/>'
+    letters, x = [], 232
+    for i, c in enumerate('BBCM'):
+        letters.append(text(c, x, 118, 104, '#fff').replace('<path', f'<path class="ch" style="--i:{i}"'))
+        x += width(c, 104) + 4
+    w = width('BBCM', 104, 'b', 4)
+    shape = roof + ''.join(cols) + base
+    legal = text('LEGAL', 232, 182, 42, '#e3c04b', track=(w - width('LEGAL', 42, 'b')) / 4).replace('<path', '<path class="sub"')
+    return (f'<svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {232 + w + 12:.0f} 200" aria-hidden="true">'
+            f'{DEFS}<defs><linearGradient id="sh"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/>'
+            f'<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="mk"><g fill="#fff">'
+            f'{shape.replace("class=", "data-c=")}</g></mask></defs><g fill="url(#g)">{shape}</g>'
+            f'<g mask="url(#mk)"><rect class="shine" x="-90" y="0" width="80" height="200" fill="url(#sh)"/></g>'
+            f'{"".join(letters)}<path class="line" d="M232 136h{w:.0f}" stroke="{GOLD}" stroke-width="3"/>{legal}</svg>')
+
+
+import re
+page = OUT.parent / 'index.html'
+html = page.read_text()
+page.write_text(re.sub(r'(<a class="logo" href="#top"[^>]*>).*?(</a>)', lambda m: m[1] + animated() + m[2], html, count=1, flags=re.S))
