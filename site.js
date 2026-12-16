@@ -76,3 +76,6 @@ if (toc.length) {
   }, { rootMargin: '-30% 0px -60% 0px' });
   document.querySelectorAll('.chapter').forEach((el) => spy.observe(el));
 }
+
+// Smooth scrolling waits for the page to load: switched on earlier, it cancels the jump to a linked section.
+addEventListener('load', () => setTimeout(() => document.documentElement.classList.add('smooth'), 300));
