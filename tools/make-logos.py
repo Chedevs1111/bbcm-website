@@ -146,6 +146,6 @@ def animated():
 
 
 import re
-page = OUT.parent / 'index.html'
-html = page.read_text()
-page.write_text(re.sub(r'(<a class="logo" href="#top"[^>]*>).*?(</a>)', lambda m: m[1] + animated() + m[2], html, count=1, flags=re.S))
+for page in OUT.parent.glob('*.html'):
+    html = page.read_text()
+    page.write_text(re.sub(r'(<a class="logo"[^>]*>).*?(</a>)', lambda m: m[1] + animated() + m[2], html, count=1, flags=re.S))

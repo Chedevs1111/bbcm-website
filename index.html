@@ -14,8 +14,9 @@
 <meta property="og:url" content="https://chedevs1111.github.io/bbcm-website/">
 <meta property="og:image" content="https://chedevs1111.github.io/bbcm-website/media/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LegalService","name":"BBCM Legal","url":"https://chedevs1111.github.io/bbcm-website/","image":"https://chedevs1111.github.io/bbcm-website/media/preview.jpg","telephone":"+27837627112","email":"info@bbcmsummons.co.za","areaServed":{"@type":"Country","name":"South Africa"}}</script>
 <link rel="preload" as="image" href="media/hero-poster.jpg">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <canvas class="live" data-tone="light" aria-hidden="true"></canvas>
@@ -58,11 +59,11 @@
     <h2>How we help</h2>
     <div class="svc">
       <article class="lead"><img src="media/consultation.jpg" alt="A client and an adviser going through papers at a desk" width="1400" height="935" loading="lazy">
-        <div><h3>Divorce</h3><p>Whether you agree on everything or on nothing yet, we prepare the summons and particulars of claim, arrange service by the Sheriff and take the matter to court.</p></div></article>
-      <article><h3>Children</h3><p>Where they live, time with each parent, and a parenting plan that puts their interests first.</p></article>
-      <article><h3>Maintenance</h3><p>Support for children, and for a spouse where the law allows it, based on real needs and means.</p></article>
-      <article><h3>Property and pensions</h3><p>Dividing the home, savings, debts and pension interest under the property system of your marriage.</p></article>
-      <article><h3>Settlement agreements</h3><p>Putting what you have agreed into writing, so the court can make it an order.</p></article>
+        <div><h3><a href="services.html#divorce">Divorce</a></h3><p>Whether you agree on everything or on nothing yet, we prepare the summons and particulars of claim, arrange service by the Sheriff and take the matter to court.</p></div></article>
+      <article><h3><a href="services.html#children">Children</a></h3><p>Where they live, time with each parent, and a parenting plan that puts their interests first.</p></article>
+      <article><h3><a href="services.html#maintenance">Maintenance</a></h3><p>Support for children, and for a spouse where the law allows it, based on real needs and means.</p></article>
+      <article><h3><a href="services.html#property">Property and pensions</a></h3><p>Dividing the home, savings, debts and pension interest under the property system of your marriage.</p></article>
+      <article><h3><a href="services.html#settlement">Settlement agreements</a></h3><p>Putting what you have agreed into writing, so the court can make it an order.</p></article>
     </div>
   </div>
 </section>
@@ -125,8 +126,21 @@
     <details open><summary>Do we both have to agree to the divorce?</summary><p>No. A court can grant a divorce when the marriage has broken down beyond repair, even if one of you does not want it. Agreeing on the terms usually makes it quicker and cheaper.</p></details>
     <details><summary>How do I know which property system applies to me?</summary><p>If you signed no antenuptial contract before a civil marriage, you are usually married in community of property, which means you share assets and debts. With a contract, it depends on what it says about accrual. Customary and foreign marriages can differ.</p></details>
     <details><summary>What should I bring to the first meeting?</summary><p>Your ID, marriage certificate, any antenuptial contract, your children's birth certificates, and a list of what you own and owe. Come anyway if you don't have everything.</p></details>
+    <details><summary>How long does a divorce take?</summary><p>It depends mostly on whether you agree. After the summons is served, your spouse has a set number of court days to respond. If nobody defends it, the matter can be placed on the court roll. A divorce that is fought takes much longer.</p></details>
+    <details><summary>What will it cost?</summary><p>An agreed divorce usually costs far less than one that is fought. Tell us about your situation and ask for a fee estimate before you decide anything.</p></details>
+    <details><summary>Can I divorce here if we married in another country?</summary><p>Often, yes. What matters is whether you or your spouse live in South Africa, not where the wedding was. If neither of you is domiciled here, one of you must have lived here for at least a year before the case starts.</p></details>
+    <details><summary>Does this cover customary marriages?</summary><p>Yes. A customary marriage also has to be ended by a court, even if the families have already agreed to part.</p></details>
   </div>
 </section>
+
+<section class="safe" id="safe"><div class="wrap">
+  <div><h2>If you are not safe at home</h2><p>You do not have to wait for a divorce to get help. A magistrate's court can grant a protection order against an abusive partner.</p></div>
+  <ul>
+    <li><a href="tel:10111"><b>10111</b><span>Police, in an emergency</span></a></li>
+    <li><a href="tel:0800428428"><b>0800 428 428</b><span>Gender-Based Violence Command Centre, day and night</span></a></li>
+    <li><a href="sms:31531?body=help"><b>SMS "help" to 31531</b><span>Command Centre line for people with disabilities</span></a></li>
+  </ul>
+</div></section>
 
 <section class="contact" id="contact">
   <div class="wrap"><div><h2>Talk to us</h2>
@@ -140,7 +154,7 @@
       <label>What do you need help with?<select name="topic"><option>Divorce</option><option>Children</option><option>Maintenance</option><option>Property and pensions</option><option>Settlement agreement</option><option>Something else</option></select></label>
       <label>Best time to call<select name="time"><option>Any time</option><option>Morning</option><option>Afternoon</option></select></label>
       <button class="btn gold">Write the email</button>
-      <p class="note" id="sent" role="status">This opens your own email app with the message filled in. You check it and press send.</p>
+      <p class="note" id="sent" role="status">This opens your own email app with the message filled in. You check it and press send. Read our <a href="privacy.html">privacy notice</a>.</p>
     </form></div>
 </section>
 </main>
@@ -148,11 +162,13 @@
 <footer><div class="wrap">
   <img src="logos/1-pillars-dark.svg" alt="BBCM Legal" width="154" height="54" loading="lazy">
   <p>This website gives general information, not legal advice. Reading it does not make you a client. Photos show models, not our staff or clients. "Leave site" opens Google, but does not clear your browser history.</p>
+  <p class="links"><a href="services.html">How we help</a><a href="#safe">Not safe at home?</a><a href="privacy.html">Privacy notice</a></p>
 </div></footer>
 <div class="dock" role="group" aria-label="Quick actions">
   <a class="call" href="tel:+27837627112">Call us</a>
   <button id="pause" type="button">Pause motion</button>
   <button id="leave" type="button">Leave site</button>
 </div>
-<script src="site.js?v=3"></script>
+<script src="site.js?v=4"></script>
+<script src="home.js?v=4"></script>
 </body></html>
