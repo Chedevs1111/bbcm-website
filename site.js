@@ -58,9 +58,63 @@ addEventListener('resize', () => { fit(); paint(clock); });
 addEventListener('scroll', () => { if (!moving) paint(clock); }, { passive: true });
 fit(); paint(0); setMotion(!calm.matches);
 
+// ---- Entrances: each piece is revealed once, when it first comes into view ----
+document.documentElement.classList.add('js');
+const words = (el) => {
+  let i = 0;
+  const text = el.textContent.trim().split(/\s+/);
+  el.replaceChildren(...text.flatMap((word) => {
+    const outer = document.createElement('span'), inner = document.createElement('span');
+    outer.className = 'w'; inner.textContent = word; inner.style.setProperty('--i', i++);
+    outer.append(inner);
+    return [outer, ' '];
+  }));
+  el.classList.add('split');
+};
+document.querySelectorAll('h1, main h2').forEach(words);
+document.querySelectorAll('.wide p, .stick p, ol li, .lede, .glasscard, .place p, details, .safe p, .safe li, .contact .wrap > div > p, address a, #enquiry, .first, .chapter h3, .chapter li, .know, .close p, .close .row, .band p, .band .row').forEach((el) => {
+  el.classList.add('r');
+  const kin = [...el.parentElement.children].filter((k) => k.tagName === el.tagName);
+  el.style.setProperty('--d', Math.min(kin.indexOf(el), 5));
+});
+document.querySelectorAll('.panel').forEach((el, i) => el.style.setProperty('--d', i));
+document.querySelectorAll('#nav a').forEach((el, i) => el.style.setProperty('--n', i));
+const arrive = new IntersectionObserver((seen) => {
+  for (const s of seen) if (s.isIntersecting) { s.target.classList.add('in'); arrive.unobserve(s.target); }
+}, { rootMargin: '0px 0px -8% 0px' });
+document.querySelectorAll('.split, .r, .ph, .panel').forEach((el) => arrive.observe(el));
+
+// ---- Opening statement: words light up one by one as it scrolls past ----
+const say = $('.say');
+if (say) {
+  const text = say.textContent.trim().split(/\s+/);
+  say.replaceChildren(...text.flatMap((word, i) => {
+    const s = document.createElement('span'), at = 18 + (i / text.length) * 34;
+    s.textContent = word;
+    s.style.setProperty('--from', `cover ${at}%`); s.style.setProperty('--to', `cover ${at + 5}%`);
+    return [s, ' '];
+  }));
+}
+
+// ---- Pointer: light follows it over photos and cards, buttons lean towards it ----
+if (matchMedia('(hover: hover)').matches) {
+  document.querySelectorAll('.ph, .panel, .glasscard').forEach((el) => el.addEventListener('pointermove', (e) => {
+    const b = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${e.clientX - b.left}px`); el.style.setProperty('--my', `${e.clientY - b.top}px`);
+  }));
+  if (!calm.matches) document.querySelectorAll('.btn').forEach((el) => {
+    const lean = (x, y) => { el.style.setProperty('--tx', `${x}px`); el.style.setProperty('--ty', `${y}px`); };
+    el.addEventListener('pointermove', (e) => {
+      const b = el.getBoundingClientRect();
+      lean(((e.clientX - b.left) / b.width - 0.5) * 12, ((e.clientY - b.top) / b.height - 0.5) * 8);
+    });
+    el.addEventListener('pointerleave', () => lean(0, 0));
+  });
+}
+
 // ---- Phone menu ----
 const menu = $('.menu'), nav = $('#nav');
-const setMenu = (open) => { nav.classList.toggle('open', open); menu.setAttribute('aria-expanded', open); };
+const setMenu = (open) => { nav.classList.toggle('open', open); menu.setAttribute('aria-expanded', open); menu.textContent = open ? 'Close' : 'Menu'; };
 menu.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
 nav.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
