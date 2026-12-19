@@ -4,7 +4,7 @@ import { isCourtDay } from './court-days.mjs';
 // ---- The firm's consulting hours: change these three lines ----
 const TIMES = ['09:00', '11:00', '14:00'];
 const WEEKS = 5;
-const CLOSED = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']; // extra days off; public holidays are already closed
+const CLOSED = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']; // extra days off; public holidays are already closed. The notice is in site.js (CLOSURE)
 
 const form = document.getElementById('book');
 const DAY = 864e5;
@@ -33,8 +33,6 @@ for (let i = 0; i < WEEKS * 7; i++) {
 }
 // A week with nothing left to choose is only clutter.
 while (days.children.length && [...days.children].slice(0, 5).every((b) => b.firstChild.disabled)) [...days.children].slice(0, 5).forEach((b) => b.remove());
-// The notice removes itself once the break is over.
-if (today <= '2027-01-01') document.getElementById('closed').textContent = 'Our office is closed from 21 December to 1 January.';
 document.getElementById('times').append(...TIMES.map((t) => choice('slot', t, [t])));
 
 form.addEventListener('change', () => {

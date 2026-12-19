@@ -153,6 +153,13 @@ if (toc.length) {
   document.querySelectorAll('.chapter').forEach((el) => spy.observe(el));
 }
 
+// ---- Closure notice: fills every .closed on the page and removes itself after the last day ----
+// The days themselves are blocked in booking.js (CLOSED). Change both together.
+const CLOSURE = { until: '2027-01-01', text: 'Our office is closed from 21 December to 1 January.' };
+if (new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' }) <= CLOSURE.until) {
+  document.querySelectorAll('.closed').forEach((el) => { el.textContent = CLOSURE.text; });
+}
+
 // ---- Messages: hands a drafted message to the visitor's own WhatsApp or email app ----
 // The "Label: value" lines are read back by the enquiry desk in bbcm-agents (docs/enquiries.mjs). Change both together.
 function handOver(kind, d, extra, byEmail, note) {
