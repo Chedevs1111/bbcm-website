@@ -1,6 +1,8 @@
-# BBCM Legal website
+# BBM Legal website
 
 Live: https://chedevs1111.github.io/bbcm-website/
+
+The firm is now called BBM Legal. The web addresses and email domain keep the old `bbcm` spelling so existing links and mail keep working.
 
 Plain HTML, CSS and JavaScript. No build step: edit a file, push to `main`, and GitHub Pages updates.
 
@@ -16,11 +18,13 @@ After changing `style.css`, `site.js` or `home.js`, raise the `?v=` number in ev
 - The gold-line background is drawn by `site.js`; scroll and logo animations are in `style.css`. `site.js` adds `.in` to each heading, paragraph and photo when it first comes into view, so do not use `in` as a class name for anything else. "Pause motion" stops the video, background and logo shine. Visitors whose device asks for less motion start with it off.
 - The property guide's questions and answers are the `STEPS` list in `home.js`.
 - The checklist and guide save nothing, because a computer may be shared.
-- The enquiry form opens the visitor's own email app. Nothing is sent by the site itself.
+- The enquiry form opens the visitor's own WhatsApp (083 762 7112) or email app. Nothing is sent by the site itself. The firm pastes the message into the [enquiry desk](https://chedevs1111.github.io/bbcm-agents/enquiries.html), which reads its "Label: value" lines, so change both together.
+- `tools.html` and `tools.js`: court-date, children's-costs and accrual calculators. `court-days.mjs` is a copy of `src/deadlines.mjs` from the bbcm-agents repository, where it is tested.
 
 ## Pages
 
-- `index.html`: home. `services.html`: the five services in detail. `privacy.html`: privacy notice. `404.html`: shown for broken links.
-- The header and footer are repeated in each page, so change them in all four.
+- `index.html`: home. `services.html`: the five services in detail. `tools.html`: calculators and court words. `privacy.html`: privacy notice. `404.html`: shown for broken links.
+- The header and footer are repeated in each page, so change them in all five.
 - `404.html` has `<base href="/bbcm-website/">`. Change it to `/` if the site moves to its own domain, and update the `chedevs1111.github.io` addresses in the page heads.
 - Legal wording was checked in December 2026 against the Divorce Act and the Justice Department's divorce, maintenance and domestic violence pages. The notes on pensions (GD v Minister of Home Affairs, October 2026) and foreign marriages (N.P. v Minister of Justice, [2026] ZAWCHC 343) come from published summaries, not the judgments. An attorney should review all of it.
+- Calculator rules: court days from Uniform Rule 19(1), accrual from sections 3 to 5 of the Matrimonial Property Act 88 of 1984, and children's costs from the duty to contribute according to means. The date tool does not leave out the December and January break, so it errs early.

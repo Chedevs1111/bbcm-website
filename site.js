@@ -34,6 +34,12 @@ function paint(t) {
       }
     }
     ctx.stroke();
+    // Gold dust on the dark sections: each speck's path is worked out from its number, so nothing is stored.
+    if (s.el.dataset.tone !== 'light') for (let i = 0; i < 34; i++) {
+      const x = (w * ((i * 0.618) % 1) + Math.sin(t * 0.3 + i) * 26), y = h - ((t * (7 + i % 5 * 3) + i * 97) % (h + 20));
+      ctx.fillStyle = `rgba(242,220,150,${0.16 + 0.34 * (0.5 + 0.5 * Math.sin(t * 1.1 + i * 2.3))})`;
+      ctx.beginPath(); ctx.arc(x, y, 0.8 + i % 3 * 0.6, 0, 7); ctx.fill();
+    }
   }
 }
 
@@ -49,7 +55,8 @@ function setMotion(on) {
   const start = on && !moving;
   moving = on;
   document.body.classList.toggle('still', !on);
-  pause.textContent = on ? 'Pause motion' : 'Play motion';
+  pause.textContent = on ? 'Pause' : 'Play';
+  pause.setAttribute('aria-label', on ? 'Pause motion' : 'Play motion');
   if (on) film?.play().catch(() => {}); else film?.pause();
   if (start) requestAnimationFrame(frame);
 }
@@ -72,7 +79,7 @@ const words = (el) => {
   el.classList.add('split');
 };
 document.querySelectorAll('h1, main h2').forEach(words);
-document.querySelectorAll('.wide p, .stick p, ol li, .lede, .glasscard, .place p, details, .safe p, .safe li, .contact .wrap > div > p, address a, #enquiry, .first, .chapter h3, .chapter li, .know, .close p, .close .row, .band p, .band .row').forEach((el) => {
+document.querySelectorAll('.vow li, .medal, .more-tools, .wide p, .stick p, ol li, .lede, .glasscard, .place p, details, .safe p, .safe li, .contact .wrap > div > p, address a, #enquiry, .first, .chapter h3, .chapter li, .know, .close p, .close .row, .band p, .band .row').forEach((el) => {
   el.classList.add('r');
   const kin = [...el.parentElement.children].filter((k) => k.tagName === el.tagName);
   el.style.setProperty('--d', Math.min(kin.indexOf(el), 5));
@@ -110,6 +117,21 @@ if (matchMedia('(hover: hover)').matches) {
     });
     el.addEventListener('pointerleave', () => lean(0, 0));
   });
+  // Cards and the medallion tip towards the pointer; a soft gold light follows it down the page.
+  if (!calm.matches) {
+    document.querySelectorAll('[data-tilt]').forEach((el) => {
+      const tip = (x, y) => { el.style.setProperty('--rx', `${x}deg`); el.style.setProperty('--ry', `${y}deg`); };
+      el.addEventListener('pointermove', (e) => {
+        const b = el.getBoundingClientRect();
+        el.style.setProperty('--mx', `${e.clientX - b.left}px`); el.style.setProperty('--my', `${e.clientY - b.top}px`);
+        tip((0.5 - (e.clientY - b.top) / b.height) * 14, ((e.clientX - b.left) / b.width - 0.5) * 14);
+      });
+      el.addEventListener('pointerleave', () => tip(0, 0));
+    });
+    const glow = Object.assign(document.createElement('div'), { className: 'glow' });
+    document.body.append(glow);
+    addEventListener('pointermove', (e) => { glow.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; }, { passive: true });
+  }
 }
 
 // ---- Phone menu ----

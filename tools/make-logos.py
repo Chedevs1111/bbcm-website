@@ -1,4 +1,4 @@
-"""Draw the six BBCM Legal logo variations as SVG, with all lettering outlined."""
+"""Draw the six BBM Legal logo variations as SVG, with all lettering outlined."""
 import math, pathlib
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -12,7 +12,9 @@ DEFS = ('<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="
         '<stop offset="0" stop-color="#f2dc96"/><stop offset=".3" stop-color="#e3c04b"/>'
         '<stop offset=".62" stop-color="#b8901f"/><stop offset="1" stop-color="#e3c04b"/></linearGradient>'
         '<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2740"/>'
-        '<stop offset="1" stop-color="#0b1222"/></linearGradient></defs>')
+        '<stop offset="1" stop-color="#0b1222"/></linearGradient>'
+        '<linearGradient id="c"><stop offset="0" stop-color="#8f6d14"/><stop offset=".3" stop-color="#f6e3a4"/>'
+        '<stop offset=".6" stop-color="#d4ad35"/><stop offset="1" stop-color="#80600f"/></linearGradient></defs>')
 
 
 def width(s, size, font='b', track=0):
@@ -59,10 +61,23 @@ def scales(cx, top, s, stroke, sw=5):
 
 
 # --- the six marks, each drawn in a 200 x 200 box ---------------------------------
+def pillar_parts():
+    """Roof, three columns (one for each letter) and steps, as separate pieces so they can be animated."""
+    roof = ('<g class="roof"><path d="M100 14 8 62h184z" fill="url(#g)"/><path d="M100 14 8 62h12l80-41z" fill="#f9ebb9"/>'
+            '<path d="M100 14 192 62h-12l-80-41z" fill="#a67f1a"/><path d="M100 30 44 59h112z" fill="#0f172a"/>'
+            '<circle cx="100" cy="48" r="7" fill="url(#g)"/><path d="M12 65h176v9H12z" fill="url(#g)"/></g>')
+    cols = ''.join(
+        f'<g class="col" style="--i:{i}"><path d="M{x - 20} 78h40v5l-6 5h-28l-6-5z" fill="url(#g)"/>'
+        f'<path d="M{x - 12} 88h24l2 66h-28z" fill="url(#c)"/>'
+        f'<path d="M{x - 5} 92v58M{x + 4} 92v58" stroke="#5f470a" stroke-width="1.6" opacity=".55"/>'
+        f'<path d="M{x - 19} 154h38v7h-38z" fill="url(#g)"/></g>' for i, x in enumerate((44, 100, 156)))
+    base = ('<g class="base"><path d="M18 164h164v8H18z" fill="url(#g)"/><path d="M11 174h178v8H11z" fill="#c9a227"/>'
+            '<path d="M4 184h192v8H4z" fill="#a67f1a"/></g>')
+    return roof + cols + base
+
+
 def pillars():
-    cols = ''.join(f'<path d="M{x} 78h24v7h-4v66h4v8h-24v-8h4v-66h-4z"/>' for x in (34, 70, 106, 142))
-    return (f'<g fill="url(#g)"><path d="M100 22 184 62v9H16v-9zM100 36 48 61h104z" fill-rule="evenodd"/>'
-            f'{cols}<path d="M22 164h156v9H22zM12 177h176v10H12z"/></g>')
+    return pillar_parts()
 
 
 def shield():
@@ -71,17 +86,17 @@ def shield():
 
 
 def tile():
-    cells = [('B', 62, 86), ('B', 138, 86), ('C', 62, 154), ('M', 138, 154)]
+    cells = [('B', 62, 86), ('B', 138, 86), ('M', 100, 158)]
     return ('<rect x="8" y="8" width="184" height="184" rx="34" fill="url(#n)"/>'
             '<rect x="17" y="17" width="166" height="166" rx="27" fill="none" stroke="url(#g)" stroke-width="2.5"/>'
-            '<path d="M100 38v124M38 100h124" stroke="#c9a227" stroke-width="2" opacity=".7"/>'
+            '<path d="M100 38v62M38 100h124" stroke="#c9a227" stroke-width="2" opacity=".7"/>'
             + ''.join(text(c, x, y, 54, 'url(#g)', anchor='middle') for c, x, y in cells))
 
 
 def seal():
     return ('<circle cx="100" cy="100" r="94" fill="url(#n)"/><circle cx="100" cy="100" r="91" fill="none" '
             'stroke="url(#g)" stroke-width="5"/><circle cx="100" cy="100" r="58" fill="none" stroke="#c9a227" stroke-width="2"/>'
-            + ring_text('BBCM LEGAL', 100, 100, 67, 19, '#f2dc96', -math.pi / 2, track=4)
+            + ring_text('BBM LEGAL', 100, 100, 67, 19, '#f2dc96', -math.pi / 2, track=4)
             + ring_text('SOUTH AFRICA', 100, 100, 80, 14, '#e3c04b', math.pi / 2, flip=True, track=4)
             + '<circle cx="27" cy="100" r="3" fill="#e3c04b"/><circle cx="173" cy="100" r="3" fill="#e3c04b"/>'
             + scales(100, 60, .78, '#e3c04b', 4))
@@ -108,7 +123,7 @@ MARKS = [('1-pillars', pillars), ('2-shield', shield), ('3-monogram', tile),
 
 def svg(w, h, body):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.0f} {h:.0f}" role="img" '
-            f'aria-label="BBCM Legal"><title>BBCM Legal</title>{DEFS}{body}</svg>\n')
+            f'aria-label="BBM Legal"><title>BBM Legal</title>{DEFS}{body}</svg>\n')
 
 
 OUT.mkdir(exist_ok=True)
@@ -116,36 +131,51 @@ for name, mark in MARKS:
     (OUT / f'{name}-symbol.svg').write_text(svg(200, 200, mark()))
     for tone, ink in (('light', NAVY), ('dark', '#ffffff')):
         sub = '#80600f' if tone == 'light' else '#e3c04b'
-        w = width('BBCM', 104, 'b', 4)
+        w = width('BBM', 104, 'b', 4)
         sub_track = (w - width('LEGAL', 42, 'b')) / 4
-        body = (mark() + text('BBCM', 232, 118, 104, ink, track=4)
+        body = (mark() + text('BBM', 232, 118, 104, ink, track=4)
                 + f'<path d="M232 136h{w:.0f}" stroke="{GOLD}" stroke-width="3"/>'
                 + text('LEGAL', 232, 182, 42, sub, track=sub_track))
         (OUT / f'{name}-{tone}.svg').write_text(svg(232 + w + 12, 200, body))
 print(len(list(OUT.glob('*.svg'))), 'files')
 
 
+SHINE = ('<defs><linearGradient id="sh"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/>'
+         '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="mk"><g fill="#fff">'
+         '<path d="M100 14 8 62h184zM12 65h176v9H12zM18 164h164v8H18zM11 174h178v8H11zM4 184h192v8H4zM24 78h40v83H24zM80 78h40v83H80zM136 78h40v83h-40z"/></g></mask></defs>')
+GLINT = '<g mask="url(#mk)"><rect class="shine" x="-90" y="0" width="80" height="200" fill="url(#sh)"/></g>'
+
+
 def animated():
     """Header logo with every part separate, so style.css can build it piece by piece."""
-    cols = [f'<path class="col" style="--i:{i}" d="M{x} 78h24v7h-4v66h4v8h-24v-8h4v-66h-4z"/>' for i, x in enumerate((34, 70, 106, 142))]
-    roof = '<path class="roof" d="M100 22 184 62v9H16v-9zM100 36 48 61h104z" fill-rule="evenodd"/>'
-    base = '<path class="base" d="M22 164h156v9H22zM12 177h176v10H12z"/>'
     letters, x = [], 232
-    for i, c in enumerate('BBCM'):
+    for i, c in enumerate('BBM'):
         letters.append(text(c, x, 118, 104, '#fff').replace('<path', f'<path class="ch" style="--i:{i}"'))
         x += width(c, 104) + 4
-    w = width('BBCM', 104, 'b', 4)
-    shape = roof + ''.join(cols) + base
+    w = width('BBM', 104, 'b', 4)
     legal = text('LEGAL', 232, 182, 42, '#e3c04b', track=(w - width('LEGAL', 42, 'b')) / 4).replace('<path', '<path class="sub"')
     return (f'<svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {232 + w + 12:.0f} 200" aria-hidden="true">'
-            f'{DEFS}<defs><linearGradient id="sh"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/>'
-            f'<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="mk"><g fill="#fff">'
-            f'{shape.replace("class=", "data-c=")}</g></mask></defs><g fill="url(#g)">{shape}</g>'
-            f'<g mask="url(#mk)"><rect class="shine" x="-90" y="0" width="80" height="200" fill="url(#sh)"/></g>'
+            f'{DEFS}{SHINE}{pillar_parts()}{GLINT}'
             f'{"".join(letters)}<path class="line" d="M232 136h{w:.0f}" stroke="{GOLD}" stroke-width="3"/>{legal}</svg>')
+
+
+def emblem():
+    """The large medallion on the home page: pillars inside two engraved rings that turn."""
+    ticks = ''.join(f'<path d="M200 {14 if i % 5 else 10}V22" transform="rotate({i * 6} 200 200)"/>' for i in range(60))
+    return (f'<svg class="emblem" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" aria-hidden="true">{DEFS}'
+            f'<circle cx="200" cy="200" r="192" fill="url(#n)" stroke="url(#g)" stroke-width="3"/>'
+            f'<g class="ticks" stroke="#c9a227" stroke-width="2">{ticks}</g>'
+            f'<circle cx="200" cy="200" r="172" fill="none" stroke="#c9a227" stroke-width="1.5"/>'
+            f'<g class="words">{ring_text("BBM LEGAL", 200, 200, 141, 26, "#f2dc96", -math.pi / 2, track=12)}'
+            f'{ring_text("SOUTH AFRICA", 200, 200, 159, 20, "#e3c04b", math.pi / 2, flip=True, track=9)}'
+            f'<circle cx="50" cy="200" r="5" fill="#e3c04b"/><circle cx="350" cy="200" r="5" fill="#e3c04b"/></g>'
+            f'<circle cx="200" cy="200" r="126" fill="none" stroke="url(#g)" stroke-width="3"/>'
+            f'<g transform="translate(112 108) scale(.88)">{pillar_parts()}{GLINT}</g></svg>')
 
 
 import re
 for page in OUT.parent.glob('*.html'):
     html = page.read_text()
     page.write_text(re.sub(r'(<a class="logo"[^>]*>).*?(</a>)', lambda m: m[1] + animated() + m[2], html, count=1, flags=re.S))
+home = OUT.parent / 'index.html'
+home.write_text(re.sub(r'(<div class="medal"[^>]*>).*?(</div>)', lambda m: m[1] + emblem() + m[2], home.read_text(), count=1, flags=re.S))
