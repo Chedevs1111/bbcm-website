@@ -161,7 +161,7 @@ if (new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' }) 
 }
 
 // ---- Messages: saves the request on the firm's platform and hands a drafted message to the visitor's own WhatsApp or email app ----
-const PLATFORM = 'https://bbm-agents.bbcmsummons.workers.dev'; // the password-protected desk in bbcm-agents/platform
+const PLATFORM = 'https://bbm-agents.bbm-legal.workers.dev'; // the password-protected desk in bbcm-agents/platform
 // The "Label: value" lines are read back by the enquiry desk in bbcm-agents (docs/enquiries.mjs). Change both together.
 function handOver(kind, d, extra, byEmail, note) {
   const ref = `BBM-${new Date().toISOString().slice(2, 10).replaceAll('-', '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
