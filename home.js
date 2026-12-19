@@ -40,15 +40,9 @@ $('#list').addEventListener('change', tally); tally();
 $('#print').addEventListener('click', () => { document.body.classList.add('only-list'); print(); });
 addEventListener('afterprint', () => document.body.classList.remove('only-list'));
 
-// ---- Enquiry: hands a drafted message to the visitor's own WhatsApp or email app ----
-// The "Label: value" lines are read back by the enquiry desk in bbcm-agents (docs/enquiries.mjs). Change both together.
-const reference = () => `BBM-${new Date().toISOString().slice(2, 10).replaceAll('-', '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-const enquiryText = (d, ref) => `Website enquiry ${ref}\nName: ${d.name}\nPhone: ${d.phone}\nHelp needed: ${d.topic}\nBest time to call: ${d.time}\nSafest way to reach me: ${d.safe}\n\nPlease contact me to arrange a first conversation.`;
+// ---- Enquiry ----
 $('#enquiry').addEventListener('submit', (e) => {
   e.preventDefault();
-  const d = Object.fromEntries(new FormData(e.target)), ref = reference(), text = encodeURIComponent(enquiryText(d, ref));
-  const byEmail = e.submitter?.value === 'email';
-  if (byEmail) location.href = `mailto:info@bbcmsummons.co.za?subject=${encodeURIComponent(`Website enquiry ${ref}: ${d.topic}`)}&body=${text}`;
-  else open(`https://wa.me/27837627112?text=${text}`, '_blank', 'noopener');
-  $('#sent').textContent = `Your reference is ${ref}. ${byEmail ? 'Your email app' : 'WhatsApp'} should now be open: press send there to reach us. If it is not open, call 083 762 7112.`;
+  const d = Object.fromEntries(new FormData(e.target));
+  handOver('enquiry', d, [`Best time to call: ${d.time}`], e.submitter?.value === 'email', $('#sent'));
 });
