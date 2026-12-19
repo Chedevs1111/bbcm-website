@@ -165,7 +165,7 @@ if (new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' }) 
 function handOver(kind, d, extra, byEmail, note) {
   const ref = `BBM-${new Date().toISOString().slice(2, 10).replaceAll('-', '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const ask = kind === 'booking' ? 'Please confirm this time.' : 'Please contact me to arrange a first conversation.';
-  const text = encodeURIComponent([`Website ${kind} ${ref}`, `Name: ${d.name}`, `Phone: ${d.phone}`, `Help needed: ${d.topic}`, ...extra, `Safest way to reach me: ${d.safe}`, '', ask].join('\n'));
+  const text = encodeURIComponent([`Website ${kind} ${ref}`, `Name: ${d.name}`, `Phone: ${d.phone}`, ...(d.email ? [`Email: ${d.email}`] : []), `Help needed: ${d.topic}`, ...extra, `Safest way to reach me: ${d.safe}`, '', ask].join('\n'));
   if (byEmail) location.href = `mailto:info@bbcmsummons.co.za?subject=${encodeURIComponent(`Website ${kind} ${ref}: ${d.topic}`)}&body=${text}`;
   else open(`https://wa.me/27837627112?text=${text}`, '_blank', 'noopener');
   note.textContent = `Your reference is ${ref}. ${byEmail ? 'Your email app' : 'WhatsApp'} should now be open: press send there to reach us.${kind === 'booking' ? ' Your time is booked once we reply to confirm it.' : ''} If it is not open, call 083 762 7112.`;
