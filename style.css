@@ -114,7 +114,7 @@ address{font-style:normal;display:grid;gap:12px;justify-items:start}address a{co
 
 .hero .closed{width:fit-content;margin:28px 0 0;padding:2px 0 2px 16px;border-left:3px solid var(--gold-hi);color:#fff;font-size:17px;font-weight:600}.hero .closed:empty{display:none}
 /* booking: each choice is a radio button drawn as a tile */
-.pick{border:0;margin:0 0 28px;padding:0;min-width:0}.pick legend{font-weight:600;font-size:16px;margin-bottom:10px;padding:0}.pick>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.days>div{grid-template-columns:repeat(5,1fr)}
+.pick{border:0;margin:0 0 28px;padding:0;min-width:0}.pick legend{font-weight:600;font-size:16px;margin-bottom:10px;padding:0}.pick>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.days>div{grid-template-columns:repeat(5,1fr)}.how>div{grid-template-columns:1fr 1fr}
 .pick label{position:relative;margin:0}.pick input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
 .pick span{display:grid;place-items:center;align-content:center;min-height:52px;height:100%;padding:8px 4px;text-align:center;border-radius:14px;background:rgb(255 255 255/.06);box-shadow:inset 0 0 0 1px rgb(255 255 255/.24);font-weight:500;line-height:1.25;transition:background .3s,color .3s,box-shadow .3s,scale .4s var(--e)}.days span{font-size:14px}.pick b{font:400 26px/1.1 Georgia,serif}
 .pick input:checked+span{background:var(--metal);color:#17120a;box-shadow:0 14px 26px -14px rgb(227 192 75/.8)}.pick input:active+span{scale:.94}.pick input:focus-visible+span{outline:3px solid var(--gold-hi);outline-offset:3px}.pick input:disabled{cursor:not-allowed}.pick input:disabled+span{background:none;box-shadow:none;color:#7f8ca6;text-decoration:line-through}
