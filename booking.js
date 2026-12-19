@@ -1,4 +1,4 @@
-// Booking page only. Loaded as a module. Nothing is saved: the request goes out in the visitor's own WhatsApp or email.
+// Booking page only. Loaded as a module. Times already booked come from the firm's platform.
 import { isCourtDay } from './court-days.mjs';
 
 // ---- The firm's consulting hours: change these three lines ----
@@ -35,8 +35,18 @@ for (let i = 0; i < WEEKS * 7; i++) {
 while (days.children.length && [...days.children].slice(0, 5).every((b) => b.firstChild.disabled)) [...days.children].slice(0, 5).forEach((b) => b.remove());
 document.getElementById('times').append(...TIMES.map((t) => choice('slot', t, [t])));
 
+// Booked times and days closed in the platform's settings. Without an answer, every time stays open and the firm confirms by hand.
+let taken = new Set();
+fetch(`${PLATFORM}/api/public/times`).then((r) => r.json()).then((d) => {
+  taken = new Set(d.taken);
+  const full = (day) => d.closed.includes(day) || d.times.every((t) => taken.has(`${day} ${t}`));
+  for (const input of form.querySelectorAll('[name=day]')) if (full(input.value)) { input.disabled = true; input.checked = false; }
+}).catch(() => {});
+
 form.addEventListener('change', () => {
-  const { day, slot } = Object.fromEntries(new FormData(form));
+  const { day } = Object.fromEntries(new FormData(form));
+  for (const input of form.querySelectorAll('[name=slot]')) { input.disabled = taken.has(`${day} ${input.value}`); if (input.disabled) input.checked = false; }
+  const { slot } = Object.fromEntries(new FormData(form));
   if (day) document.getElementById('chosen').textContent = `${show(day, { weekday: 'long', day: 'numeric', month: 'long' })}${slot ? ` at ${slot}` : ''}`;
 });
 form.addEventListener('submit', (e) => {

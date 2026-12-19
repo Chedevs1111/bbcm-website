@@ -160,15 +160,24 @@ if (new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' }) 
   document.querySelectorAll('.closed').forEach((el) => { el.textContent = CLOSURE.text; });
 }
 
-// ---- Messages: hands a drafted message to the visitor's own WhatsApp or email app ----
+// ---- Messages: saves the request on the firm's platform and hands a drafted message to the visitor's own WhatsApp or email app ----
+const PLATFORM = 'https://bbm-agents.bbcmsummons.workers.dev'; // the password-protected desk in bbcm-agents/platform
 // The "Label: value" lines are read back by the enquiry desk in bbcm-agents (docs/enquiries.mjs). Change both together.
 function handOver(kind, d, extra, byEmail, note) {
   const ref = `BBM-${new Date().toISOString().slice(2, 10).replaceAll('-', '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const ask = kind === 'booking' ? 'Please confirm this time.' : 'Please contact me to arrange a first conversation.';
-  const text = encodeURIComponent([`Website ${kind} ${ref}`, `Name: ${d.name}`, `Phone: ${d.phone}`, `Help needed: ${d.topic}`, ...extra, `Safest way to reach me: ${d.safe}`, '', ask].join('\n'));
+  const text = encodeURIComponent([`Website ${kind} ${ref}`, `Name: ${d.name}`, `Phone: ${d.phone}`, ...(d.email ? [`Email: ${d.email}`] : []), `Help needed: ${d.topic}`, ...extra, `Safest way to reach me: ${d.safe}`, '', ask].join('\n'));
   if (byEmail) location.href = `mailto:info@bbcmsummons.co.za?subject=${encodeURIComponent(`Website ${kind} ${ref}: ${d.topic}`)}&body=${text}`;
   else open(`https://wa.me/27837627112?text=${text}`, '_blank', 'noopener');
-  note.textContent = `Your reference is ${ref}. ${byEmail ? 'Your email app' : 'WhatsApp'} should now be open: press send there to reach us.${kind === 'booking' ? ' Your time is booked once we reply to confirm it.' : ''} If it is not open, call 083 762 7112.`;
+  const left = `Your reference is ${ref}. ${byEmail ? 'Your email app' : 'WhatsApp'} should now be open: press send there to reach us.${kind === 'booking' ? ' Your time is booked once we reply to confirm it.' : ''} If it is not open, call 083 762 7112.`;
+  note.textContent = left;
+  // keepalive: the request still arrives if the email app takes over the page. If the platform is down, the message above is enough.
+  fetch(`${PLATFORM}/api/public/requests`, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, name: d.name, phone: d.phone, email: d.email, topic: d.topic, safe: d.safe, time: d.time, how: d.how, slot: d.day && `${d.day} ${d.slot}` }) })
+    .then(async (res) => {
+      const { confirmed, emailed, error } = await res.json();
+      note.textContent = !res.ok ? `${left} ${error}` : confirmed ? `Your consultation is booked. Your reference is ${ref}.${emailed ? ' We emailed you a confirmation.' : ''} You do not need to send anything else.`
+        : `We received your request. Your reference is ${ref}.${kind === 'booking' ? ' We will contact you to confirm the time.' : ''}${d.safe === 'I will contact you' ? ' We will wait to hear from you.' : ''}`;
+    }).catch(() => {});
 }
 
 // Smooth scrolling waits for the page to load: switched on earlier, it cancels the jump to a linked section.
