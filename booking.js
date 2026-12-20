@@ -1,10 +1,6 @@
 // Booking page only. Loaded as a module. Nothing is saved: the request goes out in the visitor's own WhatsApp or email.
 import { isCourtDay } from './court-days.mjs';
-
-// ---- The firm's consulting hours: change these three lines ----
-const TIMES = ['09:00', '11:00', '14:00'];
-const WEEKS = 5;
-const CLOSED = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']; // extra days off; public holidays are already closed. The notice is in site.js (CLOSURE)
+import { CLOSED, TIMES, WEEKS } from './hours.mjs';
 
 const form = document.getElementById('book');
 const DAY = 864e5;
@@ -39,6 +35,10 @@ form.addEventListener('change', () => {
   const { day, slot } = Object.fromEntries(new FormData(form));
   if (day) document.getElementById('chosen').textContent = `${show(day, { weekday: 'long', day: 'numeric', month: 'long' })}${slot ? ` at ${slot}` : ''}`;
 });
+// The card on the home page links here with a day already chosen.
+const asked = [...form.elements.day].find((i) => i.value === new URLSearchParams(location.search).get('day') && !i.disabled);
+if (asked) { asked.checked = true; asked.dispatchEvent(new Event('change', { bubbles: true })); }
+
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData(form));

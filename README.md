@@ -19,7 +19,7 @@ After changing `style.css`, `site.js` or `home.js`, raise the `?v=` number in ev
 - The property guide's questions and answers are the `STEPS` list in `home.js`.
 - The checklist and guide save nothing, because a computer may be shared.
 - The enquiry form opens the visitor's own WhatsApp (083 762 7112) or email app. Nothing is sent by the site itself. The firm pastes the message into the [BBM Agents platform](https://chedevs1111.github.io/bbcm-agents/platform/), behind the members' login, which reads its "Label: value" lines, so change both together.
-- `booking.html` and `booking.js`: the visitor picks a day and time and sends it on WhatsApp or email. It is a request, not a live diary: the firm confirms it from the enquiry desk. Consulting hours and days off are the three lines at the top of `booking.js`.
+- `booking.html` and `booking.js`: the visitor picks a day and time and sends it on WhatsApp or email. It is a request, not a live diary: the firm confirms it from the enquiry desk. Consulting hours and days off are the three lines in `hours.mjs`. `next.mjs` reads them too, for the "Next open day" card on the home page.
 - `court-days.mjs` (used by `booking.js` to skip weekends and public holidays) is a copy of `src/deadlines.mjs` from the bbcm-agents repository, where it is tested.
 
 ## Pages
