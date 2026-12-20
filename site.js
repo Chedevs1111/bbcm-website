@@ -79,7 +79,7 @@ const words = (el) => {
   el.classList.add('split');
 };
 document.querySelectorAll('h1, main h2').forEach(words);
-document.querySelectorAll('.vow li, .medal, .more-tools, .wide p, .stick p, ol li, .lede, .glasscard, .place p, details, .safe p, .safe li, .contact .wrap > div > p, address a, #enquiry, .first, .chapter h3, .chapter li, .know, .close p, .close .row, .band p, .band .row').forEach((el) => {
+document.querySelectorAll('.vow li, .medal, .wide p, .stick p, ol li, .lede, .glasscard, .place p, details, .safe p, .safe li, .contact .wrap > div > p, address a, #enquiry, .first, .chapter h3, .chapter li, .know, .close p, .close .row, .band p, .band .row').forEach((el) => {
   el.classList.add('r');
   const kin = [...el.parentElement.children].filter((k) => k.tagName === el.tagName);
   el.style.setProperty('--d', Math.min(kin.indexOf(el), 5));
