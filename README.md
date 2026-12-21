@@ -2,11 +2,13 @@
 
 Live: https://chedevs1111.github.io/bbcm-website/
 
-The firm is now called BBM Legal. The web addresses and email domain keep the old `bbcm` spelling so existing links and mail keep working.
+The firm is now called BBM Legal. The web address keeps the old `bbcm` spelling so existing links keep working.
 
 Plain HTML, CSS and JavaScript. No build step: edit a file, push to `main`, and GitHub Pages updates.
 
 - **Contact details:** in the `contact` section of `index.html`. The number and email also appear on the other pages, so search all `.html` files when changing them.
+- **Email:** forms and enquiries go to enquiries@bbm.africa, bookings to bookings@bbm.africa, and claims to claims@bbm.africa (`mailbox` in `site.js`).
+- **Uploading elsewhere:** `python3 tools/make-upload.py` writes a zip for `https://bbm.africa/`, ready to unpack in the web folder of the host.
 - **Logos:** six variations in `logos/`, compared at `/logos/`. `tools/make-logos.py` redraws them all, and also writes the animated Pillars logo into the header of every page.
 
 Video and photos are from Pexels (free licence): video 8061667; photos 6077964 writing, 8729948 desk, 41307881 union-buildings, 6077091 library, 33610290 hands, 6482271 homework, 4626268 house, 8730985 signing, 8111884 meeting, 8111876 folder, 28722063 columns, 8204963 mediator, 8111891 laptop, 7876042 table, 8111895 handshake. They show models, not staff. The Pexels licence does not allow them to be used in a logo or trade mark.

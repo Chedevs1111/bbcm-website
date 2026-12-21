@@ -4,7 +4,7 @@ import { CLOSED, TIMES } from './hours.mjs';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
-const TOPICS = ['Divorce', 'Children', 'Maintenance', 'Property and pensions', 'Settlement agreement', 'Something else'];
+const TOPICS = ['Divorce', 'Children', 'Maintenance', 'Property and pensions', 'Settlement agreement', 'Claim', 'Something else'];
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' });
 const last = CLOSED.at(-1);
 
@@ -21,6 +21,8 @@ const ANSWERS = [
   [/\b(how long|duration|days|weeks)\b/i, 'It depends on how much is in dispute and how soon both sides are free. Tell us about the matter and we will suggest a date.', 'refer'],
   [/\b(agree|agreement|settle|settled|order of court)\b/i, 'Agreed points are written down for both attorneys to check before anyone signs. The court can then be asked to make the agreement part of its order.'],
   [/\b(mediat\w*|refer|referral|stuck|dispute)\b/i, 'A neutral mediator helps both sides settle what they can. You keep your client and your mandate. I can prepare your referral now.', 'refer'],
+  [/\b(claims?)\b/i, 'Claims have their own mailbox: claims@bbm.africa. I can also prepare the details for you: choose Refer a matter, then Claim.', 'refer'],
+  [/\b(e-?mail|mailbox)\b/i, 'Enquiries and referrals: enquiries@bbm.africa. Bookings: bookings@bbm.africa. Claims: claims@bbm.africa.'],
   [/\b(human|person|someone|speak|talk|call me|phone)\b/i, 'Of course. Call 083 762 7112, or send a WhatsApp and a person will reply.'],
 ];
 const TOPIC_HINT = 'What kind of matter is it?';
