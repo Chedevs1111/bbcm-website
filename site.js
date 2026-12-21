@@ -17,19 +17,58 @@ function fit() {
     s.ctx.setTransform(d, 0, 0, d, 0, 0);
   }
 }
+
+// ---- Silk: slow navy and gold folds, drawn once per frame by the graphics chip and shared by every section ----
+const silk = document.createElement('canvas');
+const gl = silk.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
+let fold = null;
+if (gl) {
+  const part = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, part(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+  gl.attachShader(prog, part(gl.FRAGMENT_SHADER, `precision mediump float;uniform vec2 size;uniform float t;
+    void main(){
+      vec2 u=gl_FragCoord.xy/size;vec2 q=u*vec2(size.x/size.y,1.)*1.7;
+      for(int i=1;i<5;i++){float n=float(i);q.x+=.42/n*sin(n*1.7*q.y+t*.16+n*1.3);q.y+=.36/n*cos(n*1.5*q.x-t*.13+n*.7);}
+      float f=.5+.5*sin(q.x*1.6+q.y*2.1),edge=pow(1.-abs(2.*f-1.),7.);
+      vec3 c=mix(vec3(.022,.04,.085),vec3(.075,.15,.33),smoothstep(.1,.95,.5+.5*sin(q.y*1.8)));
+      c=mix(c,vec3(.25,.19,.05),.55*smoothstep(.55,1.,f));c+=vec3(.89,.75,.3)*edge*.13;
+      gl_FragColor=vec4(c,1.);}`));
+  gl.linkProgram(prog);
+  if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    silk.width = 420; silk.height = 280; gl.viewport(0, 0, 420, 280); gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const at = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(gl.getUniformLocation(prog, 'size'), 420, 280);
+    const time = gl.getUniformLocation(prog, 't');
+    fold = (t) => { gl.uniform1f(time, t); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  }
+  silk.addEventListener('webglcontextlost', () => { fold = null; });
+}
+
+// The lines part around the pointer, as if a finger ran through them.
+const touch = { x: -999, y: -999, pull: 0 };
+addEventListener('pointermove', (e) => { touch.x = e.clientX; touch.y = e.clientY; touch.pull = 1; }, { passive: true });
+
 function paint(t) {
+  let drawn = false;
+  touch.pull *= 0.985;
   for (const s of sheets) {
     const box = s.el.getBoundingClientRect();
     if (box.bottom < 0 || box.top > innerHeight) continue;
     const { ctx, w, h } = s;
     ctx.clearRect(0, 0, w, h);
+    if (fold && s.el.dataset.tone === 'dark') { if (!drawn) { fold(t); drawn = true; } ctx.globalAlpha = s.el.parentElement.className.includes('band') ? 0.4 : 1; ctx.drawImage(silk, 0, 0, w, h); ctx.globalAlpha = 1; } // the band has a photo behind it
+    const px = touch.x - box.left, py = touch.y - box.top;
     ctx.lineWidth = 1;
     ctx.strokeStyle = `rgba(${s.ink},${s.alpha})`;
     ctx.beginPath();
     for (let i = 0; i < s.lines; i++) {
       for (let x = -10; x <= w + 10; x += 10) {
-        const y = h * s.y + Math.min(h, 900) * s.amp
+        const near = touch.pull * Math.exp(-((x - px) ** 2) / 26000);
+        let y = h * s.y + Math.min(h, 900) * s.amp
           * Math.sin(x * 0.0042 + t * 0.22 + i * 0.075) * Math.cos(x * 0.0017 - t * 0.13 + i * 0.05);
+        if (near > 0.02) y += near * 46 * Math.tanh((y - py) / 60);
         x < 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }
     }
@@ -79,7 +118,7 @@ const words = (el) => {
   el.classList.add('split');
 };
 document.querySelectorAll('h1, main h2').forEach(words);
-document.querySelectorAll('.vow li, .roads .top, .turn, .quiet li:not(.ph), .medal, .wide p, .stick p, ol li, .lede, .glasscard, .place p, details, .safe p, .safe li, .contact .wrap > div > p, address a, #enquiry, .first, .chapter h3, .chapter li, .know, .close p, .close .row, .band p, .band .row').forEach((el) => {
+document.querySelectorAll('.vow li, .points li, .slip, .smart li:not(.ph), .match .row, .roads .top, .turn, .quiet li:not(.ph), .medal, .wide p, .stick p, ol li, .lede, .glasscard, .place p, details, .safe p, .safe li, .contact .wrap > div > p, address a, #enquiry, .first, .chapter h3, .chapter li, .know, .close p, .close .row, .band p, .band .row').forEach((el) => {
   el.classList.add('r');
   const kin = [...el.parentElement.children].filter((k) => k.tagName === el.tagName);
   el.style.setProperty('--d', Math.min(kin.indexOf(el), 5));
@@ -134,6 +173,20 @@ if (matchMedia('(hover: hover)').matches) {
   }
 }
 
+// ---- Picture reel: swipes by hand, or with the two buttons ----
+const reel = $('.reel');
+if (reel) {
+  const [back, next] = document.querySelectorAll('.arrows button'), bar = $('.track i');
+  const step = () => reel.children[1].offsetLeft - reel.children[0].offsetLeft;
+  const mark = () => {
+    const room = reel.scrollWidth - reel.clientWidth, at = room > 0 ? reel.scrollLeft / room : 0;
+    bar.style.transform = `scaleX(${0.2 + 0.8 * at})`; back.disabled = at < 0.01; next.disabled = at > 0.99;
+  };
+  back.addEventListener('click', () => reel.scrollBy({ left: -step(), behavior: calm.matches ? 'auto' : 'smooth' }));
+  next.addEventListener('click', () => reel.scrollBy({ left: step(), behavior: calm.matches ? 'auto' : 'smooth' }));
+  reel.addEventListener('scroll', mark, { passive: true }); addEventListener('resize', mark); mark();
+}
+
 // ---- Phone menu ----
 const menu = $('.menu'), nav = $('#nav');
 const setMenu = (open) => { nav.classList.toggle('open', open); menu.setAttribute('aria-expanded', open); menu.textContent = open ? 'Close' : 'Menu'; };
@@ -164,8 +217,8 @@ if (new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' }) 
 // The "Label: value" lines are read back by the enquiry desk in bbcm-agents (docs/enquiries.mjs). Change both together.
 function handOver(kind, d, extra, byEmail, note) {
   const ref = `BBM-${new Date().toISOString().slice(2, 10).replaceAll('-', '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-  const ask = kind === 'booking' ? 'Please confirm this time.' : 'Please contact me to arrange a first conversation.';
-  const text = encodeURIComponent([`Website ${kind} ${ref}`, `Name: ${d.name}`, `Phone: ${d.phone}`, ...(d.email ? [`Email: ${d.email}`] : []), `Help needed: ${d.topic}`, ...extra, `Safest way to reach me: ${d.safe}`, '', ask].join('\n'));
+  const ask = kind === 'booking' ? 'Please confirm this time.' : 'Please contact me about the next step.';
+  const text = encodeURIComponent([`Website ${kind} ${ref}`, `Name: ${d.name}`, `Phone: ${d.phone}`, ...['email', 'firm', 'area'].filter((k) => d[k]).map((k) => `${{ email: 'Email', firm: 'Firm', area: 'Court or area' }[k]}: ${d[k]}`), ...(d.want ? [`Request: ${d.want}`] : []), `Help needed: ${d.topic}`, ...extra, `Safest way to reach me: ${d.safe}`, '', ask].join('\n'));
   if (byEmail) location.href = `mailto:info@bbcmsummons.co.za?subject=${encodeURIComponent(`Website ${kind} ${ref}: ${d.topic}`)}&body=${text}`;
   else open(`https://wa.me/27837627112?text=${text}`, '_blank', 'noopener');
   note.textContent = `Your reference is ${ref}. ${byEmail ? 'Your email app' : 'WhatsApp'} should now be open: press send there to reach us.${kind === 'booking' ? ' Your time is booked once we reply to confirm it.' : ''} If it is not open, call 083 762 7112.`;
