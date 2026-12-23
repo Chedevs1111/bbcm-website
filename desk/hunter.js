@@ -122,6 +122,6 @@ export function hunter({ make, pane, button, head, say, call, change: save, get,
   paint();
   // The first visit of the day brings in the day's firms and any replies.
   if (!busy) job(async () => { const r = await firms(0); if (r.added) say(`${r.added} new law firms were added today.`); const p = await people(); if (p.heard) say(`${p.heard} lead${p.heard === 1 ? '' : 's'} replied.`); })().catch((e) => say(e.message));
-  return [head('BBM Leads Hunter', 'Find law firms, ask permission once, and follow up with those who say yes.', search), make('div', { className: 'grid' }, find, message), pane('sender', bar), board,
+  return [head('BBM Leads Hunter', 'Find law firms, ask permission once, and follow up with those who say yes.', make('a', { href: '/presentation/leads.html', target: '_blank', rel: 'noopener', textContent: 'Watch how it works' }), search), make('div', { className: 'grid' }, find, message), pane('sender', bar), board,
     make('p', { className: 'note', textContent: `The law (POPIA) allows one email to ask permission. Marketing goes only to those who say yes. ${s().never.length} address${s().never.length === 1 ? '' : 'es'} said no and will never be emailed from here. Business details: Overture Maps Foundation and OpenStreetMap contributors.` })];
 }
