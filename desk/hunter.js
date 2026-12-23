@@ -19,7 +19,16 @@ export function hunter({ make, pane, button, head, say, call, change: save, get,
   const result = (r, more = '') => say(`${r.added} new lead${r.added === 1 ? '' : 's'}${r.known ? `, ${r.known} already known` : ''}.${more}`);
 
   /** The server keeps a batch until it hears that it was saved here. */
-  const firms = async (more) => { tell('Finding law firms\u2026'); const r = await call({ do: 'hunt-today' }, { more }), n = await add(r.leads); if (r.leads.length) await call({ do: 'hunt-today' }, { took: 1 }); return { ...n, left: r.left }; };
+  const firms = async (more) => {
+    let added = 0, known = 0, r;
+    do {
+      tell('Finding law firms\u2026');
+      r = await call({ do: 'hunt-today' }, { more }); more = 0;
+      const n = await add(r.leads); added += n.added; known += n.known;
+      if (r.leads.length) await call({ do: 'hunt-today' }, { took: 1 });
+    } while (r.owed > 0 && !stop);
+    return { added, known, left: r.left };
+  };
   const people = async () => {
     tell('Reading your three mailboxes\u2026');
     const found = (await call({ do: 'hunt-mail' })).people;
@@ -31,7 +40,7 @@ export function hunter({ make, pane, button, head, say, call, change: save, get,
   const fromMail = ({ found }) => found.filter((p) => !p.urgent).map((p) => ({ name: p.name, email: p.email, phone: p.phone, about: 'Wrote to us', found: 'an email you sent us' }));
 
   const find = pane('', make('h2', { textContent: '1. Find' }),
-    make('p', { className: 'hint', textContent: '10 new law firms from across Africa are added each day, the first time this page is opened.' }),
+    make('p', { className: 'hint', textContent: '10 new law firms from across Africa for every day. They are added when this page is opened, and missed days are made up.' }),
     make('div', { className: 'acts' },
       button('Find 10 more law firms', job(async () => { const r = await firms(1); result(r, ` ${r.left.toLocaleString('en-ZA')} more are waiting on the list.`); }), true),
       button('People who emailed us', job(async () => { const r = await people(); result(await add(fromMail(r)), r.heard ? ` ${r.heard} replied.` : ''); }))),

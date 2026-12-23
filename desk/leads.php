@@ -61,30 +61,33 @@ function may_read(string $url): bool {
  */
 function hunt_today(bool $more, bool $took): array {
     $path = folder() . '/hunt.json';
-    $read = function () use ($path) { return (is_file($path) ? json_decode((string) file_get_contents($path), true) : null) ?: ['day' => '', 'at' => 0, 'batch' => []]; };
-    $day = gmdate('Y-m-d', time() + 7200);
+    $read = function () use ($path) { return (is_file($path) ? json_decode((string) file_get_contents($path), true) : null) ?: ['day' => '', 'at' => 0, 'owed' => 0, 'batch' => []]; };
+    if ($took) { locked(function () use ($path, $read) { put_file($path, (string) json_encode(['batch' => []] + $read())); }); return ['leads' => []]; }
     $pool = is_file(DATA . '/pool.json') ? (json_decode((string) file_get_contents(DATA . '/pool.json'), true) ?: []) : [];
-    if ($took) { locked(function () use ($path, $read) { put_file($path, (string) json_encode(['batch' => []] + $read())); }); return ['leads' => [], 'left' => 0]; }
-    $h = $read();
-    if ($h['batch']) return ['leads' => $h['batch'], 'left' => count($pool) - $h['at']];
-    if ($h['day'] === $day && !$more) return ['leads' => [], 'left' => count($pool) - $h['at']];
-    if (!allowed('hunt more', 20, 3600)) throw new Problem('That is enough for this hour. Please wait a little.', 429);
-    $batch = []; $at = $h['at']; $end = time() + 25;
-    while (count($batch) < HUNT_EACH && $at < count($pool) && time() < $end) {
-        $f = $pool[$at++];
-        $lead = ['name' => $f['name'], 'email' => $f['email'] ?? '', 'phone' => $f['phone'] ?? '', 'site' => $f['site'] ?? '', 'place' => $f['place'], 'about' => 'Law firm', 'found' => 'the public business listing of ' . $f['src']];
-        if ($lead['email'] === '') {
-            try { $r = read_site($lead['site']); } catch (Problem $e) { continue; }
-            if ($r['email'] === '') continue;
-            $lead = ['email' => $r['email'], 'phone' => $lead['phone'] ?: $r['phone'], 'found' => 'your website, ' . one_line((string) parse_url($r['site'], PHP_URL_HOST))] + $lead;
+    $old = $read(); $h = $old;
+    if (!$h['batch']) {
+        $day = gmdate('Y-m-d', time() + 7200);
+        // Every day counts for 10, also a day on which nobody looked (a week at most).
+        if ($h['day'] !== $day) $h['owed'] += HUNT_EACH * ($h['day'] === '' ? 1 : max(1, min(7, (int) round((strtotime($day) - strtotime($h['day'])) / 86400))));
+        $h['day'] = $day;
+        if ($more) $h['owed'] += HUNT_EACH;
+        if ($h['owed'] > 0 && !allowed('hunt more', 40, 3600)) throw new Problem('That is enough for this hour. Please wait a little.', 429);
+        $end = time() + 25;
+        while (count($h['batch']) < min(HUNT_EACH, $h['owed']) && $h['at'] < count($pool) && time() < $end) {
+            $f = $pool[$h['at']++];
+            $lead = ['name' => $f['name'], 'email' => $f['email'] ?? '', 'phone' => $f['phone'] ?? '', 'site' => $f['site'] ?? '', 'place' => $f['place'], 'about' => 'Law firm', 'found' => 'the public business listing of ' . $f['src']];
+            if ($lead['email'] === '') {
+                try { $r = read_site($lead['site']); } catch (Problem $e) { continue; }
+                if ($r['email'] === '') continue;
+                $lead = ['email' => $r['email'], 'phone' => $lead['phone'] ?: $r['phone'], 'found' => 'your website, ' . one_line((string) parse_url($r['site'], PHP_URL_HOST))] + $lead;
+            }
+            $h['batch'][] = $lead;
         }
-        $batch[] = $lead;
+        $h['owed'] = $h['at'] < count($pool) ? $h['owed'] - count($h['batch']) : 0;
+        locked(function () use ($path, $read, $h, $old) { if ($read() == $old) put_file($path, (string) json_encode($h, JSON_INVALID_UTF8_SUBSTITUTE)); }); // two members at the same moment: the first one counts
+        $h = $read();
     }
-    locked(function () use ($path, $day, $at, $batch, $h, $read) {
-        if ($read()['at'] !== $h['at']) return; // two members at the same moment: the first one counts
-        put_file($path, (string) json_encode(['day' => count($batch) ? $day : $h['day'], 'at' => $at, 'batch' => $batch], JSON_INVALID_UTF8_SUBSTITUTE));
-    });
-    return ['leads' => $read()['batch'], 'left' => count($pool) - $at];
+    return ['leads' => $h['batch'], 'left' => count($pool) - $h['at'], 'owed' => $h['owed']];
 }
 /** The email and number a business shows on its own home page or contact page. */
 function read_site(string $url): array {
