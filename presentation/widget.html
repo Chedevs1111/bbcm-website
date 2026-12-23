@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Your firm on your Home Screen</title>
-<meta name="description" content="The iPhone widget for the BBM Legal members’ desk.">
-<meta property="og:title" content="Your firm on your Home Screen">
-<meta property="og:description" content="The iPhone widget for the BBM Legal members’ desk.">
+<title>Your firm on your screen</title>
+<meta name="description" content="The BBM Legal members’ desk as a widget, for iPhone and Mac.">
+<meta property="og:title" content="Your firm on your screen">
+<meta property="og:description" content="The BBM Legal members’ desk as a widget, for iPhone and Mac.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://chedevs1111.github.io/bbcm-website/presentation/widget.html">
 <meta property="og:image" content="https://chedevs1111.github.io/bbcm-website/presentation/widget.jpg">
@@ -58,6 +58,13 @@ p,li{font-size:36px;line-height:1.4}
 .shot{filter:drop-shadow(0 40px 60px rgba(0,0,0,.45))}
 .pinned{position:absolute}
 .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px;margin-top:64px}
+
+.screen{position:absolute;left:830px;top:240px;width:962px;height:740px;border-radius:26px;border:14px solid #14203A;overflow:hidden;background:radial-gradient(90% 80% at 15% 10%,#4C6BB5,transparent),radial-gradient(80% 80% at 90% 100%,#D9B64A,transparent),#1B2C55;box-shadow:0 40px 70px -30px #14203a99}
+.screen .menu{height:26px;background:#ffffff38}
+.screen img{position:absolute;right:16px;top:30px;height:674px;width:auto}
+.cursor{position:absolute;left:650px;top:500px}
+@media (prefers-reduced-motion:no-preference){.on .cursor{animation:point 9s 900ms ease-in-out infinite both}
+@keyframes point{0%{transform:translate(-420px,60px)}14%,30%{transform:translate(-68px,-224px)}33%{transform:translate(-68px,-224px) scale(.8)}36%{transform:translate(-68px,-224px)}52%,64%{transform:translate(0,-130px)}67%{transform:translate(0,-130px) scale(.8)}70%,78%{transform:translate(0,-130px)}100%{transform:translate(-420px,60px)}}}
 @media (prefers-reduced-motion:reduce){.in,.side,.fade{animation:none}.fragment{transition:none}}
 </style>
 </head>
@@ -65,8 +72,8 @@ p,li{font-size:36px;line-height:1.4}
 <main id="stage">
 <section id="cover" class="dark">
 <div style="position:absolute;left:128px;top:128px;width:700px;height:72px" class="fade"><svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true" style="position:absolute;left:0;top:0"><path d="M36 6 4 24h64z" fill="#D9B64A"/><path d="M8 28h56v5H8zM12 37h10v22H12zM31 37h10v22H31zM50 37h10v22H50zM5 62h62v6H5z" fill="#D9B64A"/></svg><p style="position:absolute;left:96px;top:10px;width:500px;font-family:Georgia,serif;color:#D9B64A">BBM Legal</p></div>
-<h1 style="position:absolute;left:128px;top:290px;width:800px">Your firm on your Home Screen</h1>
-<p class="quiet" style="position:absolute;left:128px;top:720px;width:760px">The iPhone widget for the members’ desk</p>
+<h1 style="position:absolute;left:128px;top:290px;width:800px">Your firm on your screen</h1>
+<p class="quiet" style="position:absolute;left:128px;top:720px;width:760px">The members’ desk as a widget, for iPhone and Mac</p>
 <img class="shot side" src="widget-large.webp" width="780" height="817" alt="The large widget with four counts, the next consultation and the newest messages" style="position:absolute;left:1012px;top:131px;--i:1">
 </section>
 <section id="glance" class="light">
@@ -80,7 +87,7 @@ p,li{font-size:36px;line-height:1.4}
 </div>
 </section>
 <section id="sizes" class="dark">
-<h2>Three sizes, and the Lock Screen</h2>
+<h2>On iPhone: three sizes and the Lock Screen</h2>
 <img class="shot side" src="widget-small.webp" width="330" height="330" alt="The small widget" style="position:absolute;left:128px;top:300px;--i:1">
 <img class="shot side" src="widget-medium.webp" width="706" height="330" alt="The medium widget" style="position:absolute;left:506px;top:300px;--i:2">
 <img class="shot side" src="widget-large.webp" width="532" height="557" alt="The large widget" style="position:absolute;left:1260px;top:300px;--i:3">
@@ -98,6 +105,19 @@ p,li{font-size:36px;line-height:1.4}
 </div>
 <img class="shot side" src="widget-panel.webp" width="425" height="920" alt="The panel with filters, the next consultation and a list of messages" style="position:absolute;left:1330px;top:80px;--i:1">
 </section>
+<section id="mac" class="light">
+<h2>On your Mac, it stays on the desktop</h2>
+<div class="stack" style="position:absolute;left:128px;top:300px;width:620px;gap:44px">
+<div class="fragment"><h3>Click a mailbox</h3><p class="quiet">See only enquiries, bookings, claims or WhatsApp</p></div>
+<div class="fragment"><h3>Click a message</h3><p class="quiet">Read the whole subject, then open it on the desk</p></div>
+<div class="fragment"><h3>Drag it anywhere</h3><p class="quiet">It sits behind your windows, so it is never in the way</p></div>
+</div>
+<div class="screen side" style="--i:1">
+<div class="menu"></div>
+<img src="widget-mac.webp" width="466" height="680" alt="The Mac widget with made-up messages: six new, one urgent, the next consultation and follow-ups due">
+<svg class="cursor" width="44" height="60" viewBox="0 0 22 30" aria-hidden="true"><path d="M2 2v21l5.500-5 3.800 9 4-1.700-3.800-8.800H19z" fill="#111" stroke="#fff" stroke-width="2"/></svg>
+</div>
+</section>
 <section id="urgent" class="light">
 <h2>A person in danger comes first</h2>
 <div class="stack" style="margin-top:64px;gap:28px">
@@ -110,9 +130,9 @@ p,li{font-size:36px;line-height:1.4}
 <section id="private" class="dark">
 <h2>It can look. It cannot touch.</h2>
 <div class="steps" style="grid-template-columns:1fr 1fr 1fr">
-<div class="box in" style="--i:1"><h3>Its own key</h3><p class="quiet">Each phone gets a key from the desk. It stays in the phone’s Keychain.</p></div>
+<div class="box in" style="--i:1"><h3>Its own key</h3><p class="quiet">Each iPhone or Mac gets a key from the desk. It stays in that device’s Keychain.</p></div>
 <div class="box in" style="--i:2"><h3>A summary only</h3><p class="quiet">Names, subjects and times. No message text and no phone numbers.</p></div>
-<div class="box in" style="--i:3"><h3>Cancelled in one tap</h3><p class="quiet">Lost the phone? Cancel it on the desk. The widget clears itself when it next checks.</p></div>
+<div class="box in" style="--i:3"><h3>Cancelled in one tap</h3><p class="quiet">Lost the phone or Mac? Cancel it on the desk. The widget clears itself when it next checks.</p></div>
 </div>
 <div class="box goldbox fragment line"><h3>The key cannot send, delete or open an email.</h3></div>
 </section>
@@ -120,9 +140,9 @@ p,li{font-size:36px;line-height:1.4}
 <h2>What to expect from it</h2>
 <div class="in" style="--i:1;margin-top:64px"><table>
 <tr><th style="width:26%">Question</th><th>Answer</th></tr>
-<tr><td><b>How fresh is it?</b></td><td>It asks to refresh every 15 minutes. The iPhone decides the exact moment.</td></tr>
+<tr><td><b>How fresh is it?</b></td><td>The Mac checks every 10 minutes. The iPhone asks every 15, and decides the exact moment.</td></tr>
 <tr><td><b>Does it ring?</b></td><td>No. A widget cannot sound an alert, so keep checking urgent matters on the desk.</td></tr>
-<tr><td><b>Who can read it?</b></td><td>Anyone who sees your unlocked Home Screen, because it shows names.</td></tr>
+<tr><td><b>Who can read it?</b></td><td>Anyone who sees your unlocked phone or your desktop, because it shows names.</td></tr>
 <tr><td><b>WhatsApp?</b></td><td>It counts website requests and the messages your team put on the desk.</td></tr>
 <tr><td><b>No signal?</b></td><td>It keeps the last summary and shows when that was.</td></tr>
 </table></div>
@@ -138,6 +158,16 @@ p,li{font-size:36px;line-height:1.4}
 <div class="box in" style="--i:6"><h3>Longest wait</h3><p class="quiet">The client who has waited most, and for how long</p></div>
 </div>
 </section>
+<section id="macsetup" class="light">
+<h2>On your Mac in four steps</h2>
+<div class="steps">
+<div class="box in" style="--i:1"><h3>1. Build</h3><p class="quiet">Paste one command in Terminal. No App Store needed.</p></div>
+<div class="box in" style="--i:2"><h3>2. Key</h3><p class="quiet">On the desk, under Settings, name it My Mac and make a key</p></div>
+<div class="box in" style="--i:3"><h3>3. Connect</h3><p class="quiet">Paste the key into the widget, once</p></div>
+<div class="box in" style="--i:4"><h3>4. Keep it</h3><p class="quiet">Right-click it to open each time the Mac starts</p></div>
+</div>
+<p class="in" style="--i:6;margin-top:64px"><b>For a Mac with an Apple chip and macOS 26 or newer.</b></p>
+</section>
 <section id="setup" class="goldbg">
 <h2 style="font-size:92px;width:1300px">On your phone in four steps</h2>
 <div class="steps" style="margin-top:64px">
@@ -146,7 +176,7 @@ p,li{font-size:36px;line-height:1.4}
 <div class="in" style="--i:3"><h3>3. Key</h3><p style="margin-top:12px">Make one on the desk, under Settings</p></div>
 <div class="in" style="--i:4"><h3>4. Place it</h3><p style="margin-top:12px">Pick a size on the Home Screen</p></div>
 </div>
-<div class="in" style="--i:6;position:absolute;left:128px;top:730px;width:1664px;height:222px;padding:44px 52px;border-radius:24px;background:#14203A;color:#F7F4EA"><h3 style="font-size:44px">Open this on your iPhone</h3><p style="margin-top:14px;font-size:36px"><a href="https://bbm.africa/widget/">bbm.africa/widget</a></p></div>
+<div class="in" style="--i:6;position:absolute;left:128px;top:730px;width:1664px;height:222px;padding:44px 52px;border-radius:24px;background:#14203A;color:#F7F4EA"><h3 style="font-size:44px">Open this on your iPhone or Mac</h3><p style="margin-top:14px;font-size:36px"><a href="https://bbm.africa/widget/">bbm.africa/widget</a></p></div>
 </section>
 </main>
 <nav id="bar" aria-label="Slides"><button id="back" aria-label="Previous">&#8592;</button><span id="count" aria-live="polite"></span><button id="next" aria-label="Next">&#8594;</button><button id="share">Share</button></nav>
