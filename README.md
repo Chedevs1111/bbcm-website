@@ -28,6 +28,7 @@ After changing `style.css`, `site.js`, `home.js` or `chat.mjs`, raise the `?v=` 
   - The password is a hash in `~/bbm-desk/password`. Members change it under Settings. If it is lost, put a new bcrypt hash in that file through cPanel's File Manager.
   - Emails are read straight from the account's own mail folders and sent by the hosting's mail server, so no mailbox password is stored.
   - WhatsApp opens with the text ready and a person presses send. Automatic sending would need Meta's paid WhatsApp Business API.
+  - Each document someone downloads, prints or emails from the generator is also sent as a PDF (`pdf.mjs`) to documents@bbm.africa (`DOCUMENTS_TO` in `lib.php`).
   - `documents.mjs` holds the wording of every document. The page and the Word file are made from the same blocks.
 - `booking.html` and `booking.js`: the visitor picks a day and time and sends it on WhatsApp or email. It is a request, not a live diary: the firm confirms it from the enquiry desk. Consulting hours and days off are the three lines in `hours.mjs`. `next.mjs` reads them too, for the "Next open day" card on the home page.
 - `court-days.mjs` (used by `booking.js` to skip weekends and public holidays) is a copy of `src/deadlines.mjs` from the bbcm-agents repository, where it is tested.

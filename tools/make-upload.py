@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes a zip of the website for another host. Unpack it in the web folder (often public_html).
    python3 tools/make-upload.py [address] [output.zip]      default address: https://bbm.africa/"""
-import pathlib, sys, zipfile
+import datetime, pathlib, sys, zipfile
 
 SITE = 'https://chedevs1111.github.io/bbcm-website/'
 address = (sys.argv[1] if len(sys.argv) > 1 else 'https://bbm.africa/').rstrip('/') + '/'
@@ -15,11 +15,18 @@ HTACCESS = f"""DirectoryIndex index.html
 AddType text/javascript .mjs
 AddType text/vcard .vcf
 ErrorDocument 404 {folder}404.html
+<IfModule mod_headers.c>
+<FilesMatch "\\.(html|js|mjs|css)$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>
 """
+
+NOW = datetime.datetime.now().timetuple()[:6]
 
 def add(z, name, data):
     # Without the 644 permission the host unpacks private files and answers 403.
-    info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+    info = zipfile.ZipInfo(name, NOW)  # an old date would make browsers keep the previous pages
     info.external_attr = 0o100644 << 16
     z.writestr(info, data, zipfile.ZIP_DEFLATED)
 

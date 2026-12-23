@@ -5,6 +5,7 @@
 
 const BOXES = ['enquiries', 'bookings', 'claims'];
 const MAIL_DOMAIN = 'bbm.africa';
+const DOCUMENTS_TO = 'documents@bbm.africa';
 const FOLDERS = ['inbox' => '', 'sent' => '.Sent'];
 defined('ACCOUNT') || define('ACCOUNT', dirname(__DIR__, 2)); // /home/<account>
 defined('DATA') || define('DATA', ACCOUNT . '/bbm-desk');
@@ -306,6 +307,14 @@ function send_mail(array $m): bool {
     if (!mail($to, $subject, $body, $headers, '-f' . $m['box'] . '@' . MAIL_DOMAIN)) throw new Problem('The mail server did not accept the email. Nothing was sent.', 502);
     if ($reply !== null) flag_mail($reply, 'RS');
     return store_mail((string) $m['box'], 'sent', $copy);
+}
+
+/** A PDF of every generated document goes to the firm's documents mailbox. The page cannot choose another address. */
+function file_document(string $title, string $name, string $pdf): void {
+    if (strncmp((string) base64_decode(substr($pdf, 0, 8)), '%PDF', 4) !== 0) throw new Problem('That is not a PDF.', 400);
+    [$to, $subject, $headers, $body] = compose(['box' => 'enquiries', 'to' => DOCUMENTS_TO, 'subject' => $title, 'text' => "This PDF was generated in the BBM Legal Document Generator.\n\n$title\n" . gmdate('Y-m-d H:i', time() + 7200),
+        'files' => [['name' => $name, 'type' => 'application/pdf', 'data' => $pdf]]]);
+    if (!mail($to, $subject, $body, $headers, '-fenquiries@' . MAIL_DOMAIN)) throw new Problem('The mail server did not accept it.', 502);
 }
 
 // ---- Password ----

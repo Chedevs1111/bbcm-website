@@ -218,7 +218,7 @@ const LINE = '<w:spacing w:after="160" w:line="320" w:lineRule="auto"/>', cellTe
 const LINED = `<w:tblBorders>${border('8F8F8F')}</w:tblBorders>`;
 const WORD = {
   h: (t) => para(run(t, '<w:b/><w:sz w:val="24"/>'), '<w:keepNext/><w:spacing w:before="280" w:after="100"/>'),
-  p: (t) => para(run(t, '<w:sz w:val="22"/>'), LINE),
+  p: (t) => para(run(t, '<w:sz w:val="22"/>'), (/^_{20}/.test(t) ? '<w:keepNext/>' : '') + LINE), // a signature line stays with its name
   gap: () => para('', '<w:spacing w:before="240"/>'),
   sub: (t) => para(run(t, '<w:sz w:val="22"/>'), `${LINE}<w:ind w:left="720"/>`),
   c: (t) => para(run(t, '<w:b/><w:sz w:val="24"/>'), '<w:spacing w:after="40"/><w:jc w:val="center"/>'),

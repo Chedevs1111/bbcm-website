@@ -5,6 +5,7 @@ import { AUTOMATIC, FOLLOW, QUICK, fill, suggest } from './whatsapp.mjs';
 import { MAILBOXES } from './mailboxes.mjs';
 import { STATUSES, canUse, conflicts, doubleBooked, readEnquiry, slotText, toCsv, toIcs, waNumber } from './enquiries.mjs';
 import { DIVORCE_SET, DOCUMENTS, FIELDS, blocksOf, fieldsOf, makeDocument, missing } from './documents.mjs';
+import { makePdf } from './pdf.mjs';
 
 const $ = (id) => document.getElementById(id);
 const BOOKED = 'Consultation booked';
@@ -243,7 +244,17 @@ function documents() {
     const empty = missing(doc.ids, given());
     left.textContent = empty.length ? `Still open: ${empty.join('; ')}. Open details show in [brackets].` : 'All details are filled in.';
   };
-  const file = () => makeDocument(doc.ids, given(), s.today);
+  /** The Word file, and a PDF of it to the documents mailbox. The same document is not sent twice in a row. */
+  const file = () => {
+    const now = given(), key = JSON.stringify([doc.ids, now]);
+    if (doc.filed !== key) {
+      const pdf = makePdf(doc.ids, now, s.today), whose = s.matters.find((m) => m.id === doc.matter)?.name;
+      doc.filed = key;
+      store.call({ do: 'document' }, { title: `${pdf.title}${whose ? `: ${whose}` : ''}`, name: pdf.name, data: base64(pdf.bytes) })
+        .then(() => say('A PDF copy was sent to documents@bbm.africa.'), (e) => { doc.filed = ''; alert(`The PDF copy was NOT sent to documents@bbm.africa. ${e.message} Download or print the document again to retry.`); });
+    }
+    return makeDocument(doc.ids, now, s.today);
+  };
   const kind = make('select', { 'aria-label': 'Document' }, make('option', { value: DIVORCE_SET.join(), textContent: 'Divorce papers: index, summons, particulars and settlement in one file' }),
     ...[...new Set(DOCUMENTS.map((d) => d.group))].map((g) => { const o = make('optgroup', { label: g }); o.append(...DOCUMENTS.filter((d) => d.group === g).map((d) => make('option', { value: d.id, textContent: d.title }))); return o; }));
   kind.value = doc.ids.join(); kind.onchange = () => { doc.ids = kind.value.split(','); draw(); };
@@ -259,8 +270,8 @@ function documents() {
   saved.value = doc.matter;
   saved.onchange = () => { if (doc.dirty && !confirm('The details you typed were not saved. Leave them?')) { saved.value = doc.matter; return; } const m = s.matters.find((x) => x.id === saved.value); Object.assign(doc, { matter: saved.value, given: { ...m?.given }, dirty: false }); draw(); };
   const draftOnly = doc.ids.some((id) => DOCUMENTS.find((d) => d.id === id).draft);
-  return [head('Legal Document Generator', 'Fill in the details once. Every document that needs them uses them.', make('div', { className: 'acts' },
-    button('Download Word file', () => { const f = file(); save(f.name, new Blob([f.bytes], { type: f.type })); }, true), button('Print or save as PDF', () => print()),
+  return [head('Legal Document Generator', 'Fill in the details once. Every document that needs them uses them. When you download, print or email one, a PDF copy goes to documents@bbm.africa.', make('div', { className: 'acts' },
+    button('Download Word file', () => { const f = file(); save(f.name, new Blob([f.bytes], { type: f.type })); }, true), button('Print or save as PDF', () => { file(); print(); }),
     button('Email it', () => { const f = file(); compose({ subject: `${f.title} from BBM Legal`, text: `Good day,\n\nPlease find attached: ${f.title.toLowerCase()}.\n\nBBM Legal\n083 762 7112`, files: [f] }); }))),
   make('div', { className: 'grid docs' }, make('div', {}, pane('', make('h2', { textContent: 'Document' }), kind, draftOnly && make('p', { className: 'hint', textContent: 'This is a draft. An attorney must check it before it is filed, sent or signed.' })),
     pane('', make('h2', { textContent: 'Matter' }), saved, make('div', { className: 'inline' }, name, button('Save matter', async () => { const r = await store.change('POST', doc.matter ? `matters/${doc.matter}` : 'matters', { name: name.value, given: { ...doc.given } }); Object.assign(doc, { matter: r.id, dirty: false }); await refresh(); say('Matter saved.'); })),

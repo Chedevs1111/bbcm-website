@@ -88,6 +88,12 @@ try {
         if (has_flag($path, 'S')) rename($path, dirname($path) . '/' . preg_replace_callback('/:2,(.*)$/', function ($m) { return ':2,' . str_replace('S', '', $m[1]); }, $name));
         answer(['ok' => true]);
     }
+    if ($do === 'document' && $post) {
+        if (!allowed('document', 200, 3600)) throw new Problem('200 documents were sent this hour.', 429);
+        $d = body();
+        file_document((string) ($d['title'] ?? ''), (string) ($d['name'] ?? ''), (string) ($d['data'] ?? ''));
+        answer(['ok' => true]);
+    }
     if ($do === 'send' && $post) {
         if (!allowed('send', 100, 3600)) throw new Problem('100 emails were sent this hour. Please wait a little.', 429);
         answer(['ok' => true, 'kept' => send_mail(body())]);
