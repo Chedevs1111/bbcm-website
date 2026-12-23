@@ -411,5 +411,5 @@ function widget(): array {
     $rank = function ($i) { return [$i['flag'] === 'urgent' ? 1 : 0, $i['new'] ? 1 : 0, $i['at']]; };
     usort($items, function ($a, $b) use ($rank) { return $rank($b) <=> $rank($a); });
     $urgent = count(array_filter($items, function ($i) { return $i['flag'] === 'urgent'; }));
-    return ['at' => $now, 'unread' => unread(), 'whatsapp' => count($waiting) + $arrived, 'urgent' => $urgent, 'follow' => $follow, 'next' => $next, 'items' => array_slice($items, 0, 12)];
+    return ['at' => $now, 'unread' => unread(), 'whatsapp' => count($waiting) + $arrived, 'urgent' => $urgent, 'follow' => $follow, 'next' => $next, 'items' => array_slice($items, 0, 40)];
 }

@@ -1,5 +1,6 @@
 // BBM Legal widget for the Scriptable app on iPhone.
-// It reads a short summary from the members' desk with this phone's own key. It cannot send, change or open anything.
+// It reads a short summary from the members' desk with this phone's own key. It cannot send or change anything.
+// A tap on a part of it opens the panel below in Scriptable, at that part.
 // The key is made on the desk under Settings, and kept in the phone's Keychain, never in this file.
 const SITE = 'https://bbm.africa/'
 const KEY = 'bbm-widget-key', LAST = 'bbm-widget-last'
@@ -44,6 +45,12 @@ function when(at) {
 }
 const total = (d) => d.unread.enquiries + d.unread.bookings + d.unread.claims + d.whatsapp
 
+// A tap runs this script in the app and says which list to open. On the small widget the whole of it is one button.
+function panelAt(list) {
+  const u = URLScheme.forRunningScript()
+  return `${u}${u.includes('?') ? '&' : '?'}list=${list}`
+}
+
 // ---- Glass ----
 function line(to, text, size, color, bold) {
   const t = to.addText(String(text))
@@ -74,7 +81,7 @@ function top(to, r, size) {
   icon(h, name, size - 1, color); h.addSpacer(4); line(h, words, size - 2, color, true)
 }
 function row(to, i) {
-  const r = to.addStack(); r.centerAlignContent(); r.url = `${SITE}desk/#${i.from === 'whatsapp' || i.from === 'website' ? 'whatsapp' : 'email'}`
+  const r = to.addStack(); r.centerAlignContent(); r.url = panelAt(i.flag === 'urgent' ? 'urgent' : i.from === 'website' ? 'whatsapp' : i.from)
   const color = i.flag ? RED : i.new ? GOLD : SOFT
   icon(r, i.flag ? 'exclamationmark.triangle.fill' : ICONS[i.from], 13, color)
   r.addSpacer(8)
@@ -86,7 +93,7 @@ function row(to, i) {
 }
 function tile(to, d, k) {
   const n = k === 'whatsapp' ? d.whatsapp : d.unread[k], p = pane(to, [8, 10, 8, 10])
-  p.layoutVertically()
+  p.layoutVertically(); p.url = panelAt(k)
   const h = p.addStack(); h.centerAlignContent(); icon(h, ICONS[k], 11, n ? GOLD : SOFT); h.addSpacer()
   p.addSpacer(2); line(p, n, 22, INK, true); line(p, NAMES[k], 10, SOFT)
 }
@@ -111,7 +118,7 @@ function small(w, r, d) {
 function medium(w, r, d) {
   top(w, r, 13); w.addSpacer(8)
   const b = w.addStack()
-  const p = pane(b, [8, 12, 8, 12]); p.layoutVertically(); p.size = new Size(118, 0)
+  const p = pane(b, [8, 12, 8, 12]); p.layoutVertically(); p.url = panelAt(d.urgent ? 'urgent' : 'all'); p.size = new Size(118, 0)
   line(p, total(d), 32, INK, true); line(p, 'new', 11, SOFT); p.addSpacer(4)
   line(p, d.urgent ? `${d.urgent} urgent` : `${d.follow} follow-ups`, 11, d.urgent ? RED : GOLD, true)
   line(p, r.note || (d.next ? `Next ${when(d.next.at)}` : 'None booked'), 10, SOFT)
@@ -154,7 +161,7 @@ async function background() {
 }
 async function build(family) {
   const w = new ListWidget(), r = await read()
-  w.url = `${SITE}desk/`
+  w.url = panelAt(r.data && r.data.urgent ? 'urgent' : 'all')
   w.refreshAfterDate = new Date(Date.now() + 9e5) // iOS decides the exact moment
   if (family.startsWith('accessory')) { if (r.data) lock(w, r, r.data); else line(w, 'BBM Legal: no data', 13, white(1)); return w }
   const g = new LinearGradient()
@@ -169,7 +176,7 @@ async function build(family) {
   return w
 }
 
-// ---- In the app: add the key once, then look at each size ----
+// ---- In the app: add the key once ----
 async function key() {
   const a = new Alert()
   a.title = 'Connect this phone'; a.message = 'On the desk, open Settings, then Phone widget, and make a key. Paste it here.'
@@ -179,6 +186,93 @@ async function key() {
   if ((await read()).note.startsWith('Not connected')) { Keychain.remove(KEY); const b = new Alert(); b.title = 'That key did not work'; b.message = 'Make a new key on the desk and try again.'; b.addAction('OK'); await b.presentAlert(); return false }
   return true
 }
+
+// ---- The panel: filters, a list that opens, and refresh ----
+// Names and subjects come from strangers, so the page only ever writes them as text, never as code.
+const safe = (x) => JSON.stringify(x).replace(/</g, '\\u003c')
+const PANEL = (first) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;padding:26px 16px 50px;background:#0b1326 linear-gradient(150deg,#1c2c52,#0b1326 55%,#33290f) fixed;color:#f6f8ff;font:17px/1.35 -apple-system,system-ui,sans-serif;overflow-x:hidden}
+body:before{content:"";position:fixed;z-index:-1;left:-40%;top:-20%;width:120vw;height:120vw;border-radius:50%;background:radial-gradient(closest-side,#d9b64a4d,#d9b64a00);animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(50vw,70vw) scale(1.3)}}
+.glass{background:linear-gradient(140deg,#ffffff3d,#ffffff12 55%,#ffffff21);box-shadow:inset 0 0 0 1px #ffffff42,inset 0 1px 0 #ffffff70,0 12px 30px #0005;-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+h1{font:500 27px/1.1 Georgia,serif;color:#edd074}
+#site{font-size:14px;color:#c9d3e8;margin-top:3px}
+a,button{color:inherit;font:inherit;text-decoration:none;border:0}
+#refresh{flex:none;padding:11px 18px;border-radius:99px;font-weight:600}
+#refresh.busy{opacity:.5;pointer-events:none}
+#next{border-radius:22px;padding:15px 18px;margin-bottom:14px}
+#next b{display:block}#next span,li small{color:#c9d3e8;font-size:14px}
+nav{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:2px 16px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;min-height:44px;padding:0 16px;border-radius:99px;font-weight:600;transition:transform .2s}
+nav button:active,li button:active,#refresh:active{transform:scale(.96)}
+nav button[aria-pressed=true]{background:#edd074;color:#14203a;box-shadow:none}
+ul{list-style:none;padding:0;display:grid;gap:10px}
+li{border-radius:20px;overflow:hidden;animation:in .5s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--i)*45ms)}
+@keyframes in{from{opacity:0;transform:translateY(24px) scale(.97)}}
+li button{display:block;width:100%;padding:14px 18px;background:none;text-align:left}
+li .top{display:flex;justify-content:space-between;gap:12px}
+li .top span:first-child{overflow-wrap:anywhere}
+li.new .top span:first-child{font-weight:650}
+li .top small{flex:none}
+li p{color:#c9d3e8;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+li.flag p{color:#ffb3a7}
+li.open p{white-space:normal}
+li .more{display:none;padding:0 18px 16px}
+li.open .more{display:block}
+.go{display:inline-block;margin-top:10px;padding:11px 18px;border-radius:99px;background:#edd074;color:#14203a;font-weight:600}
+#none,#note{color:#c9d3e8;padding:10px 4px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<header><div><h1>BBM Legal</h1><p id="site"></p></div><a id="refresh" class="glass" href="${SITE}panel-refresh">Refresh</a></header>
+<div id="next" class="glass"><b></b><span></span></div>
+<nav></nav><ul></ul><p id="none"></p><p id="note"></p>
+<script>
+const SITE=${safe(SITE)},NAMES=${safe(NAMES)};let r,list=${safe(first)};
+const $=(q)=>document.querySelector(q),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const inList=(i,k)=>k==='all'||(k==='urgent'?i.flag==='urgent':k==='whatsapp'?i.from==='whatsapp'||i.from==='website':i.from===k);
+function draw(){
+ const d=r.data;$('#refresh').classList.remove('busy');
+ $('#site').textContent=r.site==='up'?'Website is up':r.site==='down'?'Website is down':'No signal';
+ $('#note').textContent=r.note;$('ul').replaceChildren();$('nav').replaceChildren();$('#none').textContent='';$('#next').hidden=!d;
+ if(!d)return;
+ $('#next b').textContent=d.next?d.next.when+', '+d.next.name:'No consultation booked';
+ $('#next span').textContent=(d.next&&d.next.how?d.next.how+'. ':'')+d.follow+' follow-up'+(d.follow===1?'':'s')+' due today';
+ const n={all:d.unread.enquiries+d.unread.bookings+d.unread.claims+d.whatsapp,urgent:d.urgent,enquiries:d.unread.enquiries,bookings:d.unread.bookings,claims:d.unread.claims,whatsapp:d.whatsapp};
+ for(const k in n){const b=el('button','glass',(k==='all'?'All':k==='urgent'?'Urgent':NAMES[k])+' '+n[k]);b.setAttribute('aria-pressed',k===list);b.onclick=()=>{list=k;draw()};$('nav').append(b)}
+ const chosen=$('nav [aria-pressed=true]');if(chosen)chosen.scrollIntoView({inline:'center',block:'nearest'});
+ const items=d.items.filter(i=>inList(i,list));if(!items.length)$('#none').textContent='Nothing here';
+ items.forEach((i,at)=>{
+  const li=el('li','glass'+(i.new?' new':'')+(i.flag?' flag':'')),b=el('button'),top=el('span','top'),more=el('div','more');
+  li.style.setProperty('--i',Math.min(at,10));
+  top.append(el('span','',i.name||'No name'),el('small','',i.when));
+  b.append(top,el('p','',(i.flag==='urgent'?'Urgent: ':i.flag==='suspect'?'Suspicious: ':'')+(i.about||NAMES[i.from])));
+  b.setAttribute('aria-expanded','false');b.onclick=()=>b.setAttribute('aria-expanded',li.classList.toggle('open'));
+  const go=el('a','go','Open on the desk');go.href=SITE+'desk/#'+(i.from==='whatsapp'||i.from==='website'?'whatsapp':'email');
+  more.append(el('small','',NAMES[i.from]+(!i.new?', already opened':i.from==='whatsapp'||i.from==='website'?', waiting for a reply':', not opened yet')+(i.flag==='suspect'?'. The sender could not be confirmed. Do not open links in it.':'')),el('br'),go);
+  li.append(b,more);$('ul').append(li)});
+}
+$('#refresh').onclick=()=>$('#refresh').classList.add('busy');
+function show(x){r=x;draw()}
+</script></html>`
+
+const forPanel = (r) => !r.data ? r : { ...r, data: { ...r.data, next: r.data.next && { ...r.data.next, when: when(r.data.next.at) }, items: r.data.items.map((i) => ({ ...i, when: when(i.at) })) } }
+async function panel(r, list) {
+  const v = new WebView()
+  await v.loadHTML(PANEL(list))
+  const show = (x) => v.evaluateJavaScript(`show(${safe(forPanel(x))});0`)
+  v.shouldAllowRequest = (q) => { // the page itself goes nowhere: refresh stays here, the desk opens in Safari
+    if (q.url === `${SITE}panel-refresh`) { read().then(show); return false }
+    if (q.url.startsWith(`${SITE}desk/`)) { Safari.open(q.url); return false }
+    return q.url.startsWith('about:')
+  }
+  await show(r)
+  await v.present(true)
+}
+
 async function main() {
   if (config.runsInWidget || config.runsInAccessoryWidget) {
     if (!DEMO && !Keychain.contains(KEY)) { const w = new ListWidget(); line(w, 'Open Scriptable to connect', 12, INK, true).lineLimit = 3; w.setPadding(14, 14, 14, 14); w.backgroundColor = new Color('#0b1326'); Script.setWidget(w) }
@@ -186,12 +280,10 @@ async function main() {
     return
   }
   if (!Keychain.contains(KEY) && !(await key())) return
-  const m = new Alert(); m.title = 'BBM Legal widget'
-  for (const x of ['Small', 'Medium', 'Large', 'Change the key']) m.addAction(x)
-  m.addCancelAction('Close')
-  const n = await m.presentSheet()
-  if (n === 3) await key()
-  else if (n >= 0) { const size = ['small', 'medium', 'large'][n]; await (await build(size))[`present${size[0].toUpperCase()}${size.slice(1)}`]() }
+  let r = await read()
+  if (r.note.startsWith('Not connected')) { Keychain.remove(KEY); if (!(await key())) return; r = await read() }
+  const list = args.queryParameters.list
+  await panel(r, ['urgent', 'enquiries', 'bookings', 'claims', 'whatsapp'].includes(list) ? list : 'all')
 }
 await main()
 Script.complete()
