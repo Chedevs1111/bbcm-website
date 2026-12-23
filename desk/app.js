@@ -6,6 +6,7 @@ import { MAILBOXES } from './mailboxes.mjs';
 import { STATUSES, canUse, conflicts, doubleBooked, readEnquiry, slotText, toCsv, toIcs, waNumber } from './enquiries.mjs';
 import { DIVORCE_SET, DOCUMENTS, FIELDS, blocksOf, fieldsOf, makeDocument, missing } from './documents.mjs';
 import { makePdf } from './pdf.mjs';
+import { hunter } from './hunter.js';
 
 const $ = (id) => document.getElementById(id);
 const BOOKED = 'Consultation booked';
@@ -298,8 +299,13 @@ function settings() {
     pane('', make('h2', { textContent: 'What was done' }), list(s.log.map((l) => make('div', {}, l.what, make('small', { textContent: `${l.who}, ${l.at}` }))), 'Nothing yet.')))];
 }
 
+// ---- BBM Leads Hunter ----
+/** A long job goes on while another tab is open, so it must not redraw that tab. The hunter paints its own parts. */
+const leads = () => hunter({ make, pane, button, head, say, call: store.call, get: () => s, go: () => { if (tab === 'leads') draw(); },
+  change: async (method, path, body) => { const r = await store.change(method, path, body); s = store.seen(); return r; } });
+
 // ---- Screens ----
-const TABS = { whatsapp, email, documents, settings };
+const TABS = { whatsapp, email, documents, leads, settings };
 let tab = TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'whatsapp';
 const badge = (id, n) => { const i = $(`n-${id}`); i.hidden = !n; i.textContent = n; };
 function draw() {

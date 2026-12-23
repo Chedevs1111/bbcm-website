@@ -41,3 +41,5 @@ export async function change(method, path, body = {}) {
   }
 }
 export const desk = () => st;
+/** What the screens show, without asking the server again. */
+export const seen = () => Object.assign(handle(st, 'GET', 'state'), { arrived: 0, version });

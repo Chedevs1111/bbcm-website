@@ -7,6 +7,7 @@ import { boxOf } from './mailboxes.mjs';
 import { DOCUMENTS, FIELDS as DETAILS } from './documents.mjs';
 import { STATUSES, conflicts, readEnquiry, slotText, waNumber } from './enquiries.mjs';
 import { AUTOMATIC, FOLLOW, QUICK, barred, readWhatsApp } from './whatsapp.mjs';
+import { TEXTS as LEAD_TEXTS, handleLeads } from './leads.mjs';
 
 const BOOKED = 'Consultation booked';
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -16,7 +17,7 @@ const ATTORNEY = { name: 80, firm: 80, phone: 20, matters: 200, areas: 200, lang
 const trim = (v, n) => String(v ?? '').trim().slice(0, n);
 
 export const blank = () => ({
-  enquiries: [], log: [], chats: [], attorneys: [], texts: {}, offers: {}, matters: [],
+  enquiries: [], log: [], chats: [], attorneys: [], texts: {}, offers: {}, matters: [], leads: [], leadTexts: {}, never: [],
   settings: { times: '09:00, 11:00, 14:00', closed: '2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-28, 2026-12-29, 2026-12-30, 2026-12-31' },
 });
 
@@ -159,6 +160,8 @@ export function handle(st, method, path, body = {}, ms = Date.now()) {
     if (!id) st.matters.push(m);
     return { id: m.id };
   }
+  if (what === 'leads') return handleLeads(st, method, id, action, body, now, log, (b) => add(st, now, b, 'lead'));
+  if (route === 'POST leadtexts') { if (!(body.key in LEAD_TEXTS)) throw new Error('Unknown message'); st.leadTexts[body.key] = { subject: trim(body.subject, 150), text: trim(body.text, 4000) }; return {}; }
   if (route === 'DELETE matters') { const m = find(st.matters); st.matters = st.matters.filter((x) => x !== m); return {}; }
   if (route === 'POST settings') {
     const v = trim(body.value, 1500), k = body.key;
