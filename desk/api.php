@@ -1,5 +1,5 @@
 <?php
-// Answers the desk's screens. Everything except `request` and `login` needs a signed-in member.
+// Answers the desk's screens. Everything except `request`, `login` and `widget` needs a signed-in member.
 require __DIR__ . '/lib.php';
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
@@ -23,6 +23,13 @@ try {
         take_request((string) file_get_contents('php://input', false, null, 0, 4100), (string) ($_GET['via'] ?? ''));
         http_response_code(204);
         exit;
+    }
+    if ($do === 'widget' && !$post) { // a phone's widget: its own key, and only this summary
+        if (!phone_ok((string) ($_SERVER['HTTP_X_BBM_PHONE'] ?? ''))) {
+            if (!allowed("phone $ip", 30, 900)) throw new Problem('Too many tries. Please wait 15 minutes.', 429);
+            throw new Problem('This phone is not connected.', 401);
+        }
+        answer(widget());
     }
     // A form on another website cannot set this header, so it cannot act for a signed-in member.
     if ($post && ($_SERVER['HTTP_X_BBM'] ?? '') !== '1') throw new Problem('Not allowed.', 403);
@@ -87,6 +94,12 @@ try {
         $name = basename($path);
         if (has_flag($path, 'S')) rename($path, dirname($path) . '/' . preg_replace_callback('/:2,(.*)$/', function ($m) { return ':2,' . str_replace('S', '', $m[1]); }, $name));
         answer(['ok' => true]);
+    }
+    if ($do === 'phones' && !$post) answer(['phones' => array_map(function ($p) { unset($p['hash']); return $p; }, phones())]);
+    if ($do === 'phones') {
+        $d = body();
+        if (isset($d['cancel'])) { cancel_phone((string) $d['cancel']); answer(['ok' => true]); }
+        answer(['key' => add_phone((string) ($d['name'] ?? ''))]);
     }
     if ($do === 'document' && $post) {
         if (!allowed('document', 200, 3600)) throw new Problem('200 documents were sent this hour.', 429);

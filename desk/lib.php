@@ -327,3 +327,89 @@ function set_password(string $new): void {
     if (strlen($new) > 72) throw new Problem('Use 72 characters or fewer.', 400);
     put_file(folder() . '/password', (string) password_hash($new, PASSWORD_BCRYPT, ['cost' => 12]));
 }
+
+// ---- Phones: a widget reads the summary below with its own key. It can do nothing else. ----
+function phones(): array { return is_file(DATA . '/phones.json') ? (json_decode((string) file_get_contents(DATA . '/phones.json'), true) ?: []) : []; }
+/** Answers the key once. Only its hash is kept, so it can never be shown again. */
+function add_phone(string $name): string {
+    $name = one_line(utf8($name));
+    if ($name === '' || strlen($name) > 80) throw new Problem('Give the phone a short name first.', 400);
+    $key = 'bbm-' . bin2hex(random_bytes(24));
+    locked(function () use ($name, $key) {
+        $all = phones();
+        if (count($all) >= 10) throw new Problem('10 phones are connected. Cancel one first.', 400);
+        $all[] = ['id' => bin2hex(random_bytes(6)), 'name' => $name, 'hash' => hash('sha256', $key), 'made' => gmdate('Y-m-d', time() + 7200), 'used' => ''];
+        put_file(folder() . '/phones.json', (string) json_encode($all));
+    });
+    return $key;
+}
+function cancel_phone(string $id): void {
+    locked(function () use ($id) { put_file(folder() . '/phones.json', (string) json_encode(array_values(array_filter(phones(), function ($p) use ($id) { return $p['id'] !== $id; })))); });
+}
+function phone_ok(string $key): bool {
+    $hash = hash('sha256', $key);
+    foreach (phones() as $p) if (hash_equals($p['hash'], $hash)) {
+        $day = gmdate('Y-m-d', time() + 7200);
+        if ($p['used'] !== $day) locked(function () use ($p, $day) {
+            $all = phones();
+            foreach ($all as &$one) if ($one['id'] === $p['id']) $one['used'] = $day;
+            put_file(folder() . '/phones.json', (string) json_encode($all));
+        });
+        return true;
+    }
+    return false;
+}
+// The same words as URGENT in agent.mjs and whatsapp.mjs, and the same cut as fresh() in agent.mjs. Change them together.
+const URGENT_MAIL = '/\b(urgent|emergency|danger|abus\w+|violen\w+|assault\w*|threat\w*|hit me|hurt me|scared|afraid|protection order|kidnap\w*|suicid\w*)\b/i';
+const URGENT_CHAT = '/\b(danger|abus\w+|violen\w+|assault\w*|threat\w*|hit (me|her|him)|hurt|scared|afraid|not safe|unsafe|protection order|kidnap\w*|suicid\w*)\b/i';
+const OLDER = '/\n(?:>|On .{5,120}wrote:|-{2,} ?Original Message|From: .+\n(?:Sent|Date): )/i';
+/** What a widget shows: numbers, and who wrote about what. Never the text of a message or a phone number. */
+function widget(): array {
+    $now = gmdate('Y-m-d H:i', time() + 7200);
+    $today = substr($now, 0, 10);
+    $items = [];
+    foreach (BOXES as $box) {
+        $n = ['new' => 0, 'read' => 0];
+        foreach (mail_files($box, 'inbox') as $id => $path) {
+            $kind = has_flag($path, 'S') ? 'read' : 'new';
+            if (has_flag($path, 'T') || ++$n[$kind] > ($kind === 'new' ? 25 : 4)) continue;
+            [$h, $body] = split_part((string) @file_get_contents($path, false, null, 0, 65536));
+            $m = summary((string) $id, $path, $h);
+            $flag = '';
+            if ($kind === 'new') {
+                $out = ['text' => '', 'html' => '', 'files' => []];
+                walk($h, $body, $out);
+                $text = trim($out['text']) !== '' ? str_replace("\r\n", "\n", trim($out['text'])) : plain($out['html']);
+                if (preg_match('/\b(spf|dmarc)=fail\b/i', $h['authentication-results'] ?? '')) $flag = 'suspect';
+                elseif (preg_match(URGENT_MAIL, $m['subject'] . "\n" . preg_split(OLDER, $text)[0])) $flag = 'urgent';
+            }
+            $items[] = ['from' => $box, 'name' => $m['name'] ?: $m['email'], 'about' => $m['subject'], 'at' => $m['at'], 'new' => $kind === 'new', 'flag' => $flag];
+        }
+    }
+    $st = json_decode(read_state()[1], true) ?: [];
+    $people = array_column($st['enquiries'] ?? [], null, 'id');
+    $waiting = [];
+    foreach ($st['chats'] ?? [] as $c) if ($c['direction'] === 'in' && $c['status'] === 'waiting') {
+        $waiting[$c['person']] = true;
+        $items[] = ['from' => 'whatsapp', 'name' => $people[$c['person']]['name'] ?? '', 'about' => $c['want'] ?? '', 'at' => $c['at'], 'new' => true, 'flag' => !empty($c['urgent']) ? 'urgent' : ''];
+    }
+    $arrived = 0;
+    foreach (arrivals() as $a) if ($a['via'] === 'whatsapp') { // an emailed request is already in its mailbox
+        $arrived++;
+        $line = function ($label) use ($a) { return preg_match("/^$label:[ \\t]*(.+)$/im", $a['text'], $m) ? trim($m[1]) : ''; };
+        $items[] = ['from' => 'website', 'name' => $line('name'), 'about' => $line('help needed') ?: (strpos($a['text'], 'Website booking') === 0 ? 'Booking request' : 'Enquiry'), 'at' => gmdate('Y-m-d H:i', $a['at'] + 7200), 'new' => true, 'flag' => preg_match(URGENT_CHAT, $a['text']) ? 'urgent' : ''];
+    }
+    $next = null;
+    $follow = 0;
+    foreach ($people as $e) {
+        if ($e['status'] === 'Consultation booked' && $e['slot'] >= $now && (!$next || $e['slot'] < $next['at'])) $next = ['name' => $e['name'], 'at' => $e['slot'], 'how' => $e['how'] ?? ''];
+        if (!empty($e['follow']) && $e['follow'] <= $today && !in_array($e['status'], ['Client', 'Closed'], true) && ($e['step'] ?? 0) < 3 && !isset($waiting[$e['id']]) && !preg_match('/i will contact you|phone call only/i', $e['safe'] ?? '') && strlen((string) preg_replace('/\D/', '', $e['phone'] ?? '')) >= 10) $follow++;
+    }
+    $short = function ($s) { return preg_match('/^.{0,80}/us', one_line($s), $m) ? $m[0] : ''; };
+    foreach ($items as &$i) { $i['name'] = $short($i['name']); $i['about'] = $short($i['about']); }
+    unset($i);
+    $rank = function ($i) { return [$i['flag'] === 'urgent' ? 1 : 0, $i['new'] ? 1 : 0, $i['at']]; };
+    usort($items, function ($a, $b) use ($rank) { return $rank($b) <=> $rank($a); });
+    $urgent = count(array_filter($items, function ($i) { return $i['flag'] === 'urgent'; }));
+    return ['at' => $now, 'unread' => unread(), 'whatsapp' => count($waiting) + $arrived, 'urgent' => $urgent, 'follow' => $follow, 'next' => $next, 'items' => array_slice($items, 0, 12)];
+}
