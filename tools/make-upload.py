@@ -9,11 +9,19 @@ out = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else 'bbm-website-upload.zip
 root = pathlib.Path(__file__).resolve().parent.parent
 folder = '/' + address.split('/', 3)[3]
 
+# The host's starter index.php would otherwise open instead of our page.
 # .mjs must be served as a script, or the booking page and the assistant do not start.
-HTACCESS = f"""AddType text/javascript .mjs
+HTACCESS = f"""DirectoryIndex index.html
+AddType text/javascript .mjs
 AddType text/vcard .vcf
 ErrorDocument 404 {folder}404.html
 """
+
+def add(z, name, data):
+    # Without the 644 permission the host unpacks private files and answers 403.
+    info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+    info.external_attr = 0o100644 << 16
+    z.writestr(info, data, zipfile.ZIP_DEFLATED)
 
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     for p in sorted(root.rglob('*')):
@@ -23,6 +31,6 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         data = p.read_bytes()
         if p.suffix in ('.html', '.vcf'):
             data = data.decode().replace(SITE, address).replace('<base href="/bbcm-website/">', f'<base href="{folder}">').encode()
-        z.writestr(name, data)
-    z.writestr('.htaccess', HTACCESS)
+        add(z, name, data)
+    add(z, '.htaccess', HTACCESS)
 print(out, round(out.stat().st_size / 1e6, 1), 'MB')

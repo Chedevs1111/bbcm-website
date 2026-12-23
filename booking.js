@@ -1,4 +1,4 @@
-// Booking page only. Loaded as a module. Nothing is saved: the request goes out in the visitor's own WhatsApp or email.
+// Booking page only. Loaded as a module. `handOver` in site.js saves the request at the firm and opens the visitor's own WhatsApp or email.
 import { isCourtDay } from './court-days.mjs';
 import { CLOSED, TIMES, WEEKS } from './hours.mjs';
 

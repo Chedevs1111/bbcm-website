@@ -13,7 +13,7 @@
 <meta property="og:url" content="https://chedevs1111.github.io/bbcm-website/booking.html">
 <meta property="og:image" content="https://chedevs1111.github.io/bbcm-website/media/preview.jpg">
 <link rel="icon" href="logos/3-monogram-symbol.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <canvas class="live" data-tone="light" aria-hidden="true"></canvas>
@@ -27,7 +27,7 @@
     <a href="index.html#allocate">Allocation</a>
     <a href="index.html#smart">Smart working</a>
     <a href="index.html#questions">Questions</a>
-    <a class="agents" href="https://chedevs1111.github.io/bbcm-agents/members.html">BBM Agents</a>
+    <details class="members"><summary>Members</summary><div><a href="https://bbm.africa/desk/#whatsapp">WhatsApp CRM</a><a href="https://bbm.africa/desk/#email">Email CRM</a><a href="https://bbm.africa/desk/#documents">Legal Document Generator</a></div></details>
     <a class="btn gold" href="booking.html" aria-current="page">Book</a>
   </nav>
 </header>
@@ -59,7 +59,7 @@
         <label>Safest way to reach you<select name="safe"><option>WhatsApp or phone</option><option>WhatsApp only</option><option>Phone call only</option><option>I will contact you</option></select></label>
         <div class="row"><button class="btn gold" value="email">Email my booking<i class="go" aria-hidden="true"></i></button>
         <button class="btn glass" value="whatsapp">Send on WhatsApp<i class="go chat" aria-hidden="true"></i></button></div>
-        <p class="fine" id="sent" role="status">Bookings go to <a href="mailto:bookings@bbm.africa">bookings@bbm.africa</a>. Your request is not booked until we confirm it. Ask for a written quote when we reply. Read our <a href="privacy.html">privacy notice</a>.</p></div>
+        <p class="fine" id="sent" role="status">Bookings go to <a href="mailto:bookings@bbm.africa">bookings@bbm.africa</a>. Your request is also saved in our private client system, so that we can reply. It is not booked until we confirm it. Ask for a written quote when we reply. Read our <a href="privacy.html">privacy notice</a>.</p></div>
     </form>
   </div>
 </section>
@@ -86,7 +86,7 @@
 <footer><div class="wrap">
   <img src="logos/1-pillars-dark.svg" alt="BBM Legal" width="154" height="54" loading="lazy">
   <p>This website gives general information, not legal advice. Reading it does not make you a client. A mediator does not give either side legal advice. "Leave site" opens Google, but does not clear your browser history.</p>
-  <p class="links"><a href="booking.html">Book a call</a><a href="index.html#contact">Contact</a><a href="services.html">Matters we mediate</a><a href="index.html#safe">Not safe at home?</a><a href="privacy.html">Privacy notice</a><a class="agents" href="https://chedevs1111.github.io/bbcm-agents/members.html">BBM Agents</a></p>
+  <p class="links"><a href="booking.html">Book a call</a><a href="index.html#contact">Contact</a><a href="services.html">Matters we mediate</a><a href="index.html#safe">Not safe at home?</a><a href="privacy.html">Privacy notice</a><a class="members" href="https://bbm.africa/desk/#whatsapp">WhatsApp CRM</a><a class="members" href="https://bbm.africa/desk/#email">Email CRM</a><a class="members" href="https://bbm.africa/desk/#documents">Legal Document Generator</a></p>
 </div><p class="giant" aria-hidden="true">BBM Legal</p></footer>
 <div class="dock" role="group" aria-label="Quick actions">
   <a class="call" href="tel:+27837627112">Call</a>
@@ -94,7 +94,7 @@
   <button id="pause" type="button" aria-label="Pause motion">Pause</button>
   <button id="leave" type="button">Leave site</button>
 </div>
-<script src="site.js?v=15"></script>
-<script type="module" src="chat.mjs?v=2"></script>
+<script src="site.js?v=16"></script>
+<script type="module" src="chat.mjs?v=3"></script>
 <script type="module" src="booking.js?v=12"></script>
 </body></html>

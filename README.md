@@ -19,10 +19,16 @@ After changing `style.css`, `site.js`, `home.js` or `chat.mjs`, raise the `?v=` 
 
 - The gold-line background is drawn by `site.js`; scroll and logo animations are in `style.css`. `site.js` adds `.in` to each heading, paragraph and photo when it first comes into view, so do not use `in` as a class name for anything else. "Pause motion" stops the video, background and logo shine. Visitors whose device asks for less motion start with it off.
 - The folded navy and gold background in the dark sections is one small WebGL picture (`fold` in `site.js`), copied into every `canvas` with `data-tone="dark"`. Without WebGL those sections keep their plain colour.
-- `chat.mjs` is the WhatsApp assistant. Its answers are the `ANSWERS` list and its questions are the `ASK` list: fixed wording, no AI. It saves nothing and hands over through `handOver` in `site.js`, like the forms.
+- `chat.mjs` is the WhatsApp assistant. Its answers are the `ANSWERS` list and its questions are the `ASK` list: fixed wording, no AI. It hands over through `handOver` in `site.js`, like the forms.
 - The property guide's questions and answers are the `STEPS` list in `home.js`.
 - The checklist and guide save nothing, because a computer may be shared.
-- The enquiry form opens the visitor's own WhatsApp (083 762 7112) or email app. Nothing is sent by the site itself. The firm pastes the message into the [BBM Agents platform](https://chedevs1111.github.io/bbcm-agents/platform/), behind the members' login, which reads its "Label: value" lines, so change both together.
+- The enquiry form opens the visitor's own WhatsApp (083 762 7112) or email app. The same request is also saved in the members' desk (`desk/`), which reads its "Label: value" lines, so change both together. The notes under the forms and `privacy.html` say so: keep them true.
+- `desk/` is the members' area on https://bbm.africa/desk/: WhatsApp CRM, Email CRM and Legal Document Generator. It needs PHP, so it does not run on GitHub Pages, which sends visitors to bbm.africa.
+  - `api.php` and `lib.php` hold the server side. People, chats and saved matters live in `~/bbm-desk/` on the hosting, OUTSIDE the web folder, with a copy for each of the last 30 days worked. Never put that folder or a backup in this repository: it is public.
+  - The password is a hash in `~/bbm-desk/password`. Members change it under Settings. If it is lost, put a new bcrypt hash in that file through cPanel's File Manager.
+  - Emails are read straight from the account's own mail folders and sent by the hosting's mail server, so no mailbox password is stored.
+  - WhatsApp opens with the text ready and a person presses send. Automatic sending would need Meta's paid WhatsApp Business API.
+  - `documents.mjs` holds the wording of every document. The page and the Word file are made from the same blocks.
 - `booking.html` and `booking.js`: the visitor picks a day and time and sends it on WhatsApp or email. It is a request, not a live diary: the firm confirms it from the enquiry desk. Consulting hours and days off are the three lines in `hours.mjs`. `next.mjs` reads them too, for the "Next open day" card on the home page.
 - `court-days.mjs` (used by `booking.js` to skip weekends and public holidays) is a copy of `src/deadlines.mjs` from the bbcm-agents repository, where it is tested.
 

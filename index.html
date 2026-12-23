@@ -16,7 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LegalService","name":"BBM Legal","url":"https://chedevs1111.github.io/bbcm-website/","image":"https://chedevs1111.github.io/bbcm-website/media/preview.jpg","telephone":"+27837627112","email":"enquiries@bbm.africa","contactPoint":[{"@type":"ContactPoint","contactType":"enquiries","email":"enquiries@bbm.africa","telephone":"+27837627112"},{"@type":"ContactPoint","contactType":"bookings","email":"bookings@bbm.africa"},{"@type":"ContactPoint","contactType":"claims","email":"claims@bbm.africa"}],"description":"Mediation service for attorneys, with attorney allocation","areaServed":{"@type":"Country","name":"South Africa"}}</script>
 <link rel="preload" as="image" href="media/hero-poster.jpg">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <canvas class="live" data-tone="light" aria-hidden="true"></canvas>
@@ -30,7 +30,7 @@
     <a href="#allocate">Allocation</a>
     <a href="#smart">Smart working</a>
     <a href="#questions">Questions</a>
-    <a class="agents" href="https://chedevs1111.github.io/bbcm-agents/members.html">BBM Agents</a>
+    <details class="members"><summary>Members</summary><div><a href="https://bbm.africa/desk/#whatsapp">WhatsApp CRM</a><a href="https://bbm.africa/desk/#email">Email CRM</a><a href="https://bbm.africa/desk/#documents">Legal Document Generator</a></div></details>
     <a class="btn gold" href="booking.html">Book</a>
   </nav>
 </header>
@@ -197,7 +197,7 @@
   <h2>Discreet from the first click</h2>
   <ul>
     <li class="ph"><img src="media/columns.jpg" alt="" loading="lazy"><div><h3>You choose how we reach you</h3><p>Tell us the safest way to make contact with you or your client, or say that you will contact us.</p></div></li>
-    <li><h3>Nothing is kept here</h3><p>What you type, to the assistant too, goes into your own WhatsApp or email. This website saves none of it.</p></li>
+    <li><h3>You know what we keep</h3><p>The checklist and the property guide save nothing. A booking or enquiry is saved in our private client system when you choose WhatsApp or email, so that we can reply.</p></li>
     <li><h3>Leave in one tap</h3><p>"Leave site" opens Google straight away, on every page. It does not clear your browser history.</p></li>
   </ul>
 </div></section>
@@ -244,7 +244,7 @@
       <label>Safest way to reach you<select name="safe"><option>WhatsApp or phone</option><option>WhatsApp only</option><option>Phone call only</option><option>I will contact you</option></select></label>
       <button class="btn gold" value="whatsapp">Send on WhatsApp<i class="go chat" aria-hidden="true"></i></button>
       <button class="btn glass" value="email">Email it instead<i class="go" aria-hidden="true"></i></button>
-      <p class="note" id="sent" role="status">This opens WhatsApp or your email app with the message filled in. You check it and press send. Read our <a href="privacy.html">privacy notice</a>.</p>
+      <p class="note" id="sent" role="status">This opens WhatsApp or your email app with the message filled in. You check it and press send. Your request is also saved in our private client system, so that we can reply. Read our <a href="privacy.html">privacy notice</a>.</p>
     </form></div>
 </section>
 </main>
@@ -252,7 +252,7 @@
 <footer><div class="wrap">
   <img src="logos/1-pillars-dark.svg" alt="BBM Legal" width="154" height="54" loading="lazy">
   <p>This website gives general information, not legal advice. Reading it does not make you a client. A mediator does not give either side legal advice. Photos show models, not our staff or clients. "Leave site" opens Google, but does not clear your browser history.</p>
-  <p class="links"><a href="booking.html">Book a call</a><a href="index.html#contact">Contact</a><a href="services.html">Matters we mediate</a><a href="#safe">Not safe at home?</a><a href="privacy.html">Privacy notice</a><a class="agents" href="https://chedevs1111.github.io/bbcm-agents/members.html">BBM Agents</a></p>
+  <p class="links"><a href="booking.html">Book a call</a><a href="index.html#contact">Contact</a><a href="services.html">Matters we mediate</a><a href="#safe">Not safe at home?</a><a href="privacy.html">Privacy notice</a><a class="members" href="https://bbm.africa/desk/#whatsapp">WhatsApp CRM</a><a class="members" href="https://bbm.africa/desk/#email">Email CRM</a><a class="members" href="https://bbm.africa/desk/#documents">Legal Document Generator</a></p>
 </div><p class="giant" aria-hidden="true">BBM Legal</p></footer>
 <div class="dock" role="group" aria-label="Quick actions">
   <a class="call" href="tel:+27837627112">Call</a>
@@ -260,8 +260,8 @@
   <button id="pause" type="button" aria-label="Pause motion">Pause</button>
   <button id="leave" type="button">Leave site</button>
 </div>
-<script src="site.js?v=15"></script>
+<script src="site.js?v=16"></script>
 <script src="home.js?v=11"></script>
 <script type="module" src="next.mjs"></script>
-<script type="module" src="chat.mjs?v=2"></script>
+<script type="module" src="chat.mjs?v=3"></script>
 </body></html>

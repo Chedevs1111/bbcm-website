@@ -1,5 +1,5 @@
 // The website assistant. It answers from fixed wording, prepares a request and hands it to the visitor's own WhatsApp or email.
-// Nothing typed here is saved or sent by the page. The words come from this file only: there is no AI behind it.
+// Only the finished request is saved, through `handOver` in site.js; the rest of the chat is not. The words come from this file only: there is no AI behind it.
 import { CLOSED, TIMES } from './hours.mjs';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,7 +14,7 @@ const ANSWERS = [
   [/\b(cost|costs|fee|fees|price|charge|quote|how much)\b/i, 'Fees depend on the matter, so I cannot give a figure here. Send the matter through and ask for a written quote before you decide.'],
   [/\b(hour|hours|open|closed|holiday|when are you|time|times)\b/i, `Calls are booked for ${TIMES.join(', ')} on working days, South African time.${last >= today ? ' We are closed from 21 December to 1 January.' : ''}`, 'call'],
   [/\b(41a|directive|compulsory|mandatory|protocol|have to mediate)\b/i, 'Rule 41A asks each side in a High Court matter to say whether it agrees to mediation. The Gauteng Division has its own protocol for civil trials, family disputes included. Rules change, so check the current directive for your court.', 'refer'],
-  [/\b(confidential|privacy|private|without prejudice|secret)\b/i, 'Mediation talks are confidential and without prejudice. This assistant saves nothing: what you type goes only into your own WhatsApp or email.'],
+  [/\b(confidential|privacy|private|without prejudice|secret)\b/i, 'Mediation talks are confidential and without prejudice. This assistant does not save the chat. If you send a request at the end, only that request is saved, so that we can reply.'],
   [/\b(allocat\w*|need an? (attorney|lawyer)|find an? (attorney|lawyer)|represent\w*|correspondent)\b/i, 'We look at the type of dispute, the area, the language and who is available, and check names for conflicts. The client then meets the attorney and decides.', 'attorney'],
   [/\b(document|documents|papers|bring|prepare|checklist)\b/i, "Start with the parties' names, who represents each side, the court and case number, and what is in dispute. There is a checklist to use with your client on the home page.", 'refer'],
   [/\b(online|video|remote|virtual|zoom|teams|in person|office|address)\b/i, 'Sessions and calls run by phone or video, so nobody has to travel. In-person meetings are not offered at the moment.', 'call'],
@@ -112,7 +112,7 @@ function build() {
   });
   const shut = make('button', { type: 'button', textContent: 'Close', onclick: () => toggle(false) });
   box = make('section', { className: 'chat-box', role: 'dialog', ariaLabel: 'BBM Legal assistant', hidden: true },
-    make('header', {}, make('div', {}, make('b', { textContent: 'BBM Legal assistant' }), make('small', { textContent: 'Automatic replies. Nothing is saved.' })), shut),
+    make('header', {}, make('div', {}, make('b', { textContent: 'BBM Legal assistant' }), make('small', { textContent: 'Automatic replies. Only a request you send is saved.' })), shut),
     log, opts, form,
     make('a', { className: 'direct', href: 'https://wa.me/27837627112', target: '_blank', rel: 'noopener', textContent: 'Open WhatsApp without the assistant' }));
   document.body.append(box);

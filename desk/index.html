@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'">
+<title>BBM Legal members</title>
+<link rel="icon" href="../logos/3-monogram-symbol.svg">
+<link rel="stylesheet" href="desk.css?v=1">
+</head>
+<body>
+<form id="gate" hidden>
+  <div class="pane">
+    <img src="logo.svg" alt="BBM Legal" width="180">
+    <h1>Members</h1>
+    <p class="hint">WhatsApp CRM, Email CRM and Legal Document Generator. For BBM Legal members only.</p>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <p id="wrong" class="warn" role="alert"></p>
+    <button class="main">Sign in</button>
+    <p class="hint back"><a href="../index.html">Back to the website</a></p>
+  </div>
+</form>
+<div id="desk" hidden>
+  <header class="top pane">
+    <a href="../index.html" aria-label="BBM Legal website"><img src="logo.svg" alt="BBM Legal"></a>
+    <nav id="tabs" aria-label="Members">
+      <a href="#whatsapp">WhatsApp CRM <i id="n-whatsapp" hidden></i></a>
+      <a href="#email">Email CRM <i id="n-email" hidden></i></a>
+      <a href="#documents">Legal Document Generator</a>
+      <a href="#settings">Settings</a>
+      <button type="button" id="out">Sign out</button>
+    </nav>
+  </header>
+  <p id="weak" class="wrap warn" hidden>This password is short and easy to guess. The desk holds client details, so please change it under Settings.</p>
+  <main class="wrap" id="view" tabindex="-1"></main>
+</div>
+<p id="said" class="pane" role="status" hidden></p>
+<script type="module" src="app.js?v=1"></script>
+<script type="module" src="glass.js"></script>
+</body>
+</html>
