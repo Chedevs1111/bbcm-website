@@ -14,8 +14,10 @@ h1{font:500 40px/1.1 Georgia,serif;margin:0 0 10px}
 p{color:#d3dcee}
 ol{list-style:none;padding:0;margin:28px 0;display:grid;gap:14px;counter-reset:n}
 li{padding:20px 22px;border-radius:22px;background:linear-gradient(140deg,#ffffff38,#ffffff12 55%,#ffffff20);box-shadow:inset 0 0 0 1px #ffffff40,inset 0 1px 0 #ffffff66;-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%)}
-h2{font-size:20px;line-height:1.3;margin-bottom:4px;counter-increment:n}
-h2:before{content:counter(n) ". ";color:#edd074}
+h3{font-size:20px;line-height:1.3;margin-bottom:4px;counter-increment:n}
+.on{font:500 30px/1.2 Georgia,serif;margin-top:36px}
+img{display:block;width:min(300px,100%);height:auto;margin:22px auto 0}
+h3:before{content:counter(n) ". ";color:#edd074}
 a.do,button{display:inline-flex;align-items:center;min-height:48px;margin-top:14px;padding:0 22px;border:0;border-radius:99px;background:#edd074;color:#14203a;font:600 17px/1 system-ui,sans-serif;text-decoration:none;cursor:pointer}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 textarea{width:100%;height:120px;margin-top:12px;border-radius:12px;border:1px solid #ffffff55;background:#0b1326;color:#fff;font:12px/1.4 ui-monospace,monospace}
@@ -24,18 +26,29 @@ textarea{width:100%;height:120px;margin-top:12px;border-radius:12px;border:1px s
 <body>
 <main>
 <h1>Add the BBM Legal widget</h1>
-<p>For members with an iPhone. Open this page on the phone itself.</p>
+<p>For members, on a Mac or an iPhone.</p>
+<h2 class="on">On a Mac</h2>
+<img src="mac.webp" width="370" height="540" alt="The widget on a Mac, with made-up names: new messages, the next consultation and follow-ups due">
 <ol>
-<li><h2>Get Scriptable</h2><p>A free app that runs the widget.</p><a class="do" href="https://apps.apple.com/app/scriptable/id1405459188">Open the App Store</a></li>
-<li><h2>Copy the widget</h2><p>In Scriptable, tap + and paste. Tap the title and name it BBM Legal.</p><button id="copy" disabled>Copy the widget</button><textarea id="code" readonly hidden aria-label="The widget"></textarea></li>
-<li><h2>Make a key for this phone</h2><p>Sign in to the desk, open Settings, and under Phone widget tap Make a key. Copy it.</p><a class="do" href="https://bbm.africa/desk/#settings">Open the desk</a></li>
-<li><h2>Connect</h2><p>In Scriptable, run BBM Legal and paste the key. Your messages open at once. Allow access to bbm.africa if the phone asks.</p></li>
-<li><h2>Put it on the Home Screen</h2><p>Hold an empty place, tap Edit, Add Widget, then Scriptable, and pick a size. Hold the new widget, tap Edit Widget, and choose BBM Legal as the script.</p></li>
-<li><h2>Tap it</h2><p>Tap a mailbox, a message or the count to open that list. Tap a message to see more, or Refresh for the newest.</p></li>
+<li><h3>Build it</h3><p>Needs a Mac with an Apple chip and macOS 26 or newer. Paste this in Terminal. If the Mac asks to install its command line tools, agree, wait, and paste it again.</p><textarea id="mac" readonly aria-label="The command for Terminal">git clone --depth 1 https://github.com/Chedevs1111/bbcm-website.git ~/bbm-widget &amp;&amp; ~/bbm-widget/widget/mac/build.sh ~/Applications &amp;&amp; open ~/Applications/"BBM Legal Widget.app"</textarea><button id="copymac">Copy the command</button></li>
+<li><h3>Make a key for this Mac</h3><p>Click the wallpaper to see the widget. Click Open the desk and sign in. In Settings, under Phone widget, type My Mac and click Make a key. Copy it.</p></li>
+<li><h3>Connect</h3><p>On the widget click Paste the key, paste it, and click Connect.</p></li>
+<li><h3>Use it</h3><p>Click a mailbox to filter, or a message to read more. Drag the widget to move it. Right-click it to open it each time the Mac starts.</p></li>
 </ol>
-<p>Lost the phone? On the desk, under Settings, cancel it. The widget then clears itself the next time it checks.</p>
+<h2 class="on">On an iPhone</h2>
+<p>Open this page on the phone itself.</p>
+<ol>
+<li><h3>Get Scriptable</h3><p>A free app that runs the widget.</p><a class="do" href="https://apps.apple.com/app/scriptable/id1405459188">Open the App Store</a></li>
+<li><h3>Copy the widget</h3><p>In Scriptable, tap + and paste. Tap the title and name it BBM Legal.</p><button id="copy" disabled>Copy the widget</button><textarea id="code" readonly hidden aria-label="The widget"></textarea></li>
+<li><h3>Make a key for this phone</h3><p>Sign in to the desk, open Settings, and under Phone widget tap Make a key. Copy it.</p><a class="do" href="https://bbm.africa/desk/#settings">Open the desk</a></li>
+<li><h3>Connect</h3><p>In Scriptable, run BBM Legal and paste the key. Your messages open at once. Allow access to bbm.africa if the phone asks.</p></li>
+<li><h3>Put it on the Home Screen</h3><p>Hold an empty place, tap Edit, Add Widget, then Scriptable, and pick a size. Hold the new widget, tap Edit Widget, and choose BBM Legal as the script.</p></li>
+<li><h3>Tap it</h3><p>Tap a mailbox, a message or the count to open that list. Tap a message to see more, or Refresh for the newest.</p></li>
+</ol>
+<p>Lost the phone or the Mac? On the desk, under Settings, cancel it. The widget then clears itself the next time it checks.</p>
 </main>
 <script>
+document.getElementById('copymac').onclick = async (e) => { const c = document.getElementById('mac'); try { await navigator.clipboard.writeText(c.value); e.target.textContent = 'Copied'; } catch { c.select(); } };
 const b = document.getElementById('copy'), t = document.getElementById('code');
 fetch('bbm-widget.js').then((r) => { if (!r.ok) throw 0; return r.text(); }).then((code) => {
   t.value = code; b.disabled = false;
