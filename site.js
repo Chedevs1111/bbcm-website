@@ -217,7 +217,7 @@ if (new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' }) 
 // The request is also saved in the members' desk (desk/api.php), and the note under each form says so.
 // The "Label: value" lines are read back there (desk/enquiries.mjs). Change both together.
 // Each kind of request has its own mailbox. The desk knows the same three (desk/mailboxes.mjs).
-const mailbox = (kind, topic) => `${kind === 'booking' ? 'bookings' : topic === 'Claim' ? 'claims' : 'enquiries'}@bbm.africa`;
+const mailbox = (kind, topic) => `${kind === 'booking' ? 'bookings' : /claim/i.test(topic) ? 'claims' : 'enquiries'}@bbm.africa`;
 function handOver(kind, d, extra, byEmail, note) {
   const ref = `BBM-${new Date().toISOString().slice(2, 10).replaceAll('-', '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const ask = kind === 'booking' ? 'Please confirm this time.' : 'Please contact me about the next step.';

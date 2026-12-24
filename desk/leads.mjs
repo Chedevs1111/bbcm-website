@@ -12,7 +12,7 @@ const SIZE = { name: 100, email: 120, phone: 24, site: 200, place: 60, about: 12
 const trim = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 export const TEXTS = {
-  ask: ['First email to a business', 'May we email you about mediation?', 'Good day {name},\n\nWe are BBM Legal, a mediation service for attorneys. We help parties settle disputes without a trial, and we allocate matters to attorneys.\n\nMay we send you information about our services by email?\n\nPlease reply YES or NO.\n\nKind regards\nBBM Legal'],
+  ask: ['First email to a business', 'May we email you about mediation?', 'Good day {name},\n\nWe are BBM Legal, a legal consultancy that mediates divorce and family matters. We are not a law firm. We help parties settle disputes without a trial, and we allocate matters to attorneys.\n\nMay we send you information about our services by email?\n\nPlease reply YES or NO.\n\nKind regards\nBBM Legal'],
   wrote: ['First email to someone who wrote to us', 'Would you like to hear from us?', 'Good day {name},\n\nThank you for writing to BBM Legal before. We would like to know whether we can still help.\n\nMay we contact you by email about our services?\n\nPlease reply YES or NO.\n\nKind regards\nBBM Legal'],
   yes: ['Follow-up to someone who said yes', 'How BBM Legal can help', 'Good day {name},\n\nThank you for agreeing to hear from us.\n\nBBM Legal arranges mediation for attorneys and their clients, by video or phone. Would a short call suit you this week? Reply with a day and time, or book at https://bbm.africa/booking.html\n\nKind regards\nBBM Legal'],
 };

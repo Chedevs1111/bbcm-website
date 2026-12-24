@@ -2,7 +2,7 @@
 
 Live: https://chedevs1111.github.io/bbcm-website/
 
-The firm is now called BBM Legal. The web address keeps the old `bbcm` spelling so existing links keep working.
+BBM Legal is a legal consultancy, not a law firm (registered company: BBCM Legal Solutions (Pty) Ltd). Never describe it as a law firm or as attorneys, and do not say that it prepares court papers: section 33 of the Legal Practice Act 28 of 2014 keeps that for legal practitioners. The web address keeps the old `bbcm` spelling so existing links keep working.
 
 Plain HTML, CSS and JavaScript. No build step: edit a file, push to `main`, and GitHub Pages updates.
 

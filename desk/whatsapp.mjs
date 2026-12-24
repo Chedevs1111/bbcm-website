@@ -8,13 +8,13 @@ const URGENT = /\b(danger|abus\w+|violen\w+|assault\w*|threat\w*|hit (me|her|him
 
 /** Texts to paste into the WhatsApp Business app, which then sends them by itself. {next} becomes the next open day. */
 export const AUTOMATIC = {
-  greeting: ['Greeting message', 'Good day, and thank you for contacting BBM Legal. This is an automatic reply.\n\nWe mediate family matters for attorneys, and allocate attorneys to matters. Please reply with a number:\n1. Refer a matter\n2. Request an attorney\n3. Book a call\n4. Ask about fees\n\nA person will answer you. If anyone is in danger, call 10111.'],
-  away: ['Away message', 'Good day, and thank you for contacting BBM Legal. This is an automatic reply. We are away at the moment and will answer from {next}.\n\nTo refer a matter now, use the assistant on our website: https://bbm.africa/\n\nIf anyone is in danger, call 10111 or 0800 428 428.'],
+  greeting: ['Greeting message', 'Good day, and thank you for contacting BBM Legal. This is an automatic reply.\n\nWe are a legal consultancy. We help with unopposed divorces, mediation, settlement agreements and pension fund claims. Please reply with a number:\n1. Start a matter\n2. Request an attorney\n3. Book a call\n4. Ask about fees\n\nA person will answer you. If anyone is in danger, call 10111.'],
+  away: ['Away message', 'Good day, and thank you for contacting BBM Legal. This is an automatic reply. We are away at the moment and will answer from {next}.\n\nTo send us your matter now, use the assistant on our website: https://bbm.africa/\n\nIf anyone is in danger, call 10111 or 0800 428 428.'],
 };
 
 /** Quick replies: the shortcut to type in the WhatsApp Business app, the words that call for it, and the text. First match wins. */
 export const QUICK = {
-  fees: ['Fees', /^\W*4\W*$|\b(costs?|fees?|price|charge|quote|how much)\b/i, 'Fees depend on the matter. Please send us the type of matter, the court and what is in dispute, and we will send you a written quote before you decide.'],
+  fees: ['Fees', /^\W*4\W*$|\b(costs?|fees?|price|charge|quote|how much)\b/i, 'Clients usually pay once the matter is finalised, often after a pension fund has paid out. The amount depends on the matter. Please tell us what the matter is about and whether anything is in dispute, and we will send you the amount and the terms in writing before you decide.'],
   call: ['Book a call', /^\W*3\W*$|\b(book|booking|appointment|consultation|available times?)\b/i, 'These times are open for a call: {times}. Which suits you?'],
   attorney: ['Request an attorney', /^\W*2\W*$|\b(allocat\w*|need an? (attorney|lawyer)|correspondent|unrepresented)\b/i, 'We can look for an attorney. Please send us the type of matter, the court or area, the language, and the names of both sides so that we can check for conflicts.'],
   documents: ['What to send', /\b(documents?|papers|checklist|what (must|do) i (bring|send))\b/i, "Please send us the names of both sides, who represents each of them, the court and case number if there is one, and a short list of what is in dispute."],
