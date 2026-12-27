@@ -1,6 +1,7 @@
 *{margin:0;box-sizing:border-box}
 html,body{height:100%;overflow:hidden;background:#05080f;color:#f1f5fc;font:36px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+@media screen{#stage{position:fixed}} /* or phones widen the page to fit the slide */
 section{display:none;position:absolute;inset:0;padding:128px;overflow:hidden}
 section.on{display:block}
 table{width:100%;border-collapse:collapse}
