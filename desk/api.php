@@ -42,12 +42,7 @@ try {
     // A form on another website cannot set this header, so it cannot act for a signed-in member.
     if ($post && ($_SERVER['HTTP_X_BBM'] ?? '') !== '1') throw new Problem('Not allowed.', 403);
 
-    ini_set('session.use_strict_mode', '1');
-    ini_set('session.gc_maxlifetime', '43200');
-    session_save_path(folder('sessions'));
-    session_name('bbm_desk');
-    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
-    session_start();
+    open_session();
 
     if ($do === 'login' && $post) {
         if (!allowed("login $ip", 6, 900) || !allowed('login all', 200, 3600)) throw new Problem('Too many tries. Please wait 15 minutes.', 429);
@@ -57,9 +52,7 @@ try {
         $_SESSION = ['in' => true, 'at' => time(), 'key' => md5((string) @file_get_contents(DATA . '/password'))];
         answer(['ok' => true]);
     }
-    // Signed out after two quiet hours, and everywhere when the password changes.
-    $in = !empty($_SESSION['in']) && time() - $_SESSION['at'] < 7200 && $_SESSION['key'] === md5((string) @file_get_contents(DATA . '/password'));
-    if (!$in) throw new Problem('Please sign in.', 401);
+    if (!signed_in()) throw new Problem('Please sign in.', 401);
     if (empty($_GET['quiet'])) $_SESSION['at'] = time();
     if ($do === 'logout' && $post) { $_SESSION = []; session_destroy(); answer(['ok' => true]); }
     if ($do === 'password' && $post) {
@@ -121,6 +114,7 @@ try {
     }
     if ($do === 'hunt-today' && $post) { $d = body(); answer(hunt_today(!empty($d['more']), !empty($d['took']))); }
     if ($do === 'hunt-forty' && $post) answer(hunt_forty((string) (body()['day'] ?? '')));
+    if ($do === 'hunt-scout' && $post) { if (!allowed('scout', 30, 3600)) throw new Problem('That is enough for this hour. Please wait a little.', 429); answer(scout(20)); }
     if ($do === 'hunt-mail' && !$post) answer(['people' => mail_people()]);
     if ($do === 'hunt-site' && $post) {
         if (!allowed('hunt site', 300, 3600)) throw new Problem('300 websites were read this hour. Please wait a little.', 429);

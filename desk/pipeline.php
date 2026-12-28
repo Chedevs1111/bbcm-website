@@ -219,9 +219,10 @@ function report_of(string $day): array {
     $n = $mails + [ 'WhatsApps sent' => $chats('out') + $on($leads, 'wa'), 'WhatsApps received' => $chats('in') + count($cloud), 'Website requests' => $web,
         'Law firms asked' => $on($leads, 'asked'), 'Follow-ups sent' => $on($leads, 'last'), 'Law firms that replied' => $on($leads, 'heard'), 'Said yes' => $on($leads, 'yes'), 'Said no' => $on($leads, 'no'),
         'Replies waiting for you' => $at('Replied') + $waiting, 'New firms ready' => $at('New')];
+    $left = is_file(DATA . '/forty.json') ? hunt_forty('')['left'] : PHP_INT_MAX;
     $lines = [];
     foreach ($n as $k => $v) $lines[] = ($k === 'Law firms asked' ? "\n" : ($k === 'Replies waiting for you' ? "\n" : '')) . "$k: $v";
-    $short = "BBM Legal daily report\n" . gmdate('l j F Y', strtotime("$day UTC")) . "\n\n" . implode("\n", $lines);
+    $short = "BBM Legal daily report\n" . gmdate('l j F Y', strtotime("$day UTC")) . "\n\n" . implode("\n", $lines) . ($left < 10 * HUNT_FORTY ? "\n\nNew leads are left for " . intdiv($left, HUNT_FORTY) . ' more weekdays. Please add firms to the list.' : '');
     $list = function ($title, $rows) { return $rows ? "\n\n$title\n- " . implode("\n- ", array_slice($rows, 0, 60)) . (count($rows) > 60 ? "\n- and " . (count($rows) - 60) . ' more' : '') : ''; };
     return ['day' => $day, 'numbers' => $n, 'short' => $short, 'full' => $short . $list('SENT', $sent) . $list('RECEIVED', $got) . "\n\nThe desk: https://bbm.africa/desk/"];
 }
@@ -260,4 +261,7 @@ function run_agents(bool $timer): void {
 function agents_seen(): array { return (is_file(DATA . '/agents.json') ? (json_decode((string) file_get_contents(DATA . '/agents.json'), true) ?: []) : []) + ['timer' => '', 'wrong' => []]; }
 function agents_status(): array { return agents_seen() + ['open' => sending_time(), 'today' => report_of(gmdate('Y-m-d', sa_now()))['short'], 'reports' => reports(), 'wa' => wa_status()]; }
 
-if (PHP_SAPI !== 'embed' && !isset($_SERVER['REMOTE_ADDR']) && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) run_agents(true);
+if (PHP_SAPI !== 'embed' && !isset($_SERVER['REMOTE_ADDR']) && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
+    run_agents(true);
+    try { scout(60); } catch (Throwable $e) { error_log('BBM Scout agent: ' . $e->getMessage()); }
+}

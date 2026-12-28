@@ -60,7 +60,8 @@ export function hunter({ make, pane, button, head, say, call, change: save, relo
     choose.value = day; choose.onchange = () => { wanted = choose.value; loadDaily().catch((e) => say(e.message)); };
     daily.replaceChildren(make('div', { className: 'bar' }, make('h2', { textContent: `${rows.length} attorney leads` }), choose,
       button('Download Excel file', () => { const f = leadsBook(rows, day), a = make('a', { download: f.name, href: URL.createObjectURL(new Blob([f.bytes], { type: f.type })) }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); say(`${rows.length} leads saved as ${f.name}`); }, true)),
-      text('p', `40 South African law firms for every weekday, each with an email and a WhatsApp or cell number. No firm comes twice. ${left.toLocaleString('en-ZA')} more are waiting.`, 'hint'),
+      text('p', `40 South African law firms for every weekday, each with an email and a WhatsApp or cell number. No firm comes twice. ${left.toLocaleString('en-ZA')} more are ready, enough for ${Math.floor(left / 40)} weekday${Math.floor(left / 40) === 1 ? '' : 's'}.`, 'hint'),
+      make('div', { className: 'acts' }, button('Find more firms now', job(async () => { say('Reading websites. This takes about 20 seconds.'); const r = await call({ do: 'hunt-scout' }, {}); await loadDaily(); say(`${r.read} firms checked, ${r.found} new leads found.`); })), text('small', forty.waiting ? `The Scout agent checks ${forty.waiting.toLocaleString('en-ZA')} more listed firms by itself, day and night.` : 'The Scout agent has checked every listed firm.', 'hint')),
       make('div', { className: 'rows', tabIndex: 0, role: 'region', 'aria-label': 'Leads of the day' }, make('table', {}, make('thead', {}, make('tr', {}, ...['Law firm', 'Town', 'Email', 'WhatsApp or cell'].map((t) => make('th', { textContent: t, scope: 'col' })))),
         make('tbody', {}, ...rows.map((r) => make('tr', {}, text('td', r.firm), text('td', [r.town, r.province].filter(Boolean).join(', ')), text('td', r.email),
           make('td', {}, make('a', { href: `https://wa.me/27${r.number}`, target: '_blank', rel: 'noopener noreferrer', textContent: phone(r.number) }), make('small', { textContent: r.sure ? 'WhatsApp shown on their website' : 'Cell number, try WhatsApp' }))))))));
@@ -109,6 +110,7 @@ export function hunter({ make, pane, button, head, say, call, change: save, relo
     const date = make('input', { type: 'date', value: p.registry, max: s().today, 'aria-label': 'Date of the last check' });
     team.replaceChildren(...[make('h2', { textContent: 'Your agents' }),
       row('add', 'Finder', 'Adds 40 South African law firms to the pipeline each weekday morning'),
+      make('div', { className: 'switch' }, make('span', {}, 'Scout', make('small', { textContent: 'Finds new firms day and night: reads their websites for an email and a cell number' })), text('span', 'Always on', 'ok')),
       row('ask', 'Sender', `Asks new South African firms for permission by itself, up to ${DAILY} messages a day in all`),
       row('follow', 'Follow-up', 'Writes to those who said yes: at once, after 4 days and after 7 more. It stops when they answer'),
       make('div', { className: 'switch' }, make('span', {}, 'Inbox', make('small', { textContent: 'Puts each answer on its firm. A no is final at once; you confirm each yes' })), text('span', 'Always on', 'ok')),
@@ -189,6 +191,6 @@ export function hunter({ make, pane, button, head, say, call, change: save, relo
   drawAgents(); if (agents) drawReport(); 
   // Opening the page lets the agents work at once, and brings in the day's firms from the rest of Africa.
   if (!busy) job(async () => { await work(); const r = await firms(0); if (r.added) say(`${r.added} new law firms were added today.`); })().catch((e) => say(e.message));
-  return [head('BBM Leads Hunter', 'Your pipeline of law firms: ask permission once, and follow up with those who say yes.', make('a', { href: '/presentation/leads.html', target: '_blank', rel: 'noopener', textContent: 'Watch how it works' }), search), tiles, pane('sender', bar), board, make('div', { className: 'grid' }, team, report, daily, find),
+  return [head('BBM Leads Hunter', 'Your pipeline of law firms: ask permission once, and follow up with those who say yes.', make('a', { href: 'show.php/leads.html', target: '_blank', rel: 'noopener', textContent: 'Watch how it works' }), search), tiles, pane('sender', bar), board, make('div', { className: 'grid' }, team, report, daily, find),
     make('p', { className: 'note', textContent: `The law (POPIA) allows one message to ask permission. Marketing goes only to those who say yes. ${s().never.length} address${s().never.length === 1 ? '' : 'es and numbers'} said no and will never be written to from here. The Consumer Protection Act also asks direct marketers to register with the National Opt-Out Registry. Business details: Overture Maps Foundation and OpenStreetMap contributors.` })];
 }

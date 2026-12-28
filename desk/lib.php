@@ -413,3 +413,15 @@ function widget(): array {
     $urgent = count(array_filter($items, function ($i) { return $i['flag'] === 'urgent'; }));
     return ['at' => $now, 'unread' => unread(), 'whatsapp' => count($waiting) + $arrived, 'urgent' => $urgent, 'follow' => $follow, 'next' => $next, 'items' => array_slice($items, 0, 40)];
 }
+
+// ---- Who is signed in ----
+const QUIET_FOR = 1800; // signed out after half an hour without use, and everywhere when the password changes
+function open_session(): void {
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.gc_maxlifetime', '43200');
+    session_save_path(folder('sessions'));
+    session_name('bbm_desk');
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
+    session_start();
+}
+function signed_in(): bool { return !empty($_SESSION['in']) && time() - $_SESSION['at'] < QUIET_FOR && $_SESSION['key'] === md5((string) @file_get_contents(DATA . '/password')); }

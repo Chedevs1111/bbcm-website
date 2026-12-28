@@ -119,13 +119,65 @@ function hunt_forty(string $want): array {
         }
         krsort($given);
         $day = isset($given[$want]) ? $want : $today;
-        return ['day' => $day, 'days' => array_keys($given), 'rows' => $given[$day] ?? [], 'left' => count($free)];
+        return ['day' => $day, 'days' => array_keys($given), 'rows' => $given[$day] ?? [], 'left' => count($free), 'waiting' => scout_waiting()];
     });
+}
+// ---- Scout: makes more leads for the daily 40 by itself ----
+const SCOUT_AGAIN = 90 * 86400; // a website without a cell number is read again after three months
+/** 082 123 4567, +27 82 123 4567 and 0027... all become 821234567 when it is a cell number; anything else becomes ''. */
+function cell(string $p): string { $d = ltrim((string) preg_replace('/^(00)?27(?=0?\d{9}$)/', '', (string) preg_replace('/\D/', '', $p)), '0'); return preg_match('/^(6\d|7\d|8[1-4])\d{7}$/', $d) && !preg_match('/^(\d)\1+$|1234567$/', $d) ? $d : ''; }
+function takes_mail(string $email): bool { $d = substr((string) strrchr($email, '@'), 1); return $d !== '' && (checkdnsrr("$d.", 'MX') || checkdnsrr("$d.", 'A')); }
+/**
+ * Works through raw.json, public listings of South African firms that lack an email or a cell number, or were not checked yet (add new ones at the end).
+ * It reads each firm's own website, and adds the firms that have both to forty.json. Its place is kept in scout.json, so each run goes on where the last one stopped.
+ */
+function scout(int $seconds): array {
+    $lock = fopen(folder() . '/scout.lock', 'c');
+    $read = function (string $name) { return is_file(DATA . "/$name") ? (json_decode((string) file_get_contents(DATA . "/$name"), true) ?: []) : []; };
+    $raw = $read('raw.json');
+    $s = $read('scout.json') + ['at' => 0, 'again' => [], 'hosts' => []];
+    if (!flock($lock, LOCK_EX | LOCK_NB)) return ['found' => 0, 'read' => 0, 'waiting' => count($raw) - $s['at']];
+    $found = []; $done = 0;
+    for ($end = time() + $seconds; time() < $end; $done++) {
+        if ($s['at'] < count($raw)) $i = $s['at']++;
+        elseif ($s['again'] && $s['again'][0][1] < time() - SCOUT_AGAIN) $i = array_shift($s['again'])[0];
+        else break;
+        $f = $raw[$i] + ['firm' => '', 'town' => '', 'province' => '', 'email' => '', 'phone' => '', 'site' => '', 'src' => ''];
+        $listed = cell($f['phone']); $web = ['email' => '', 'wa' => [], 'cells' => []];
+        if ($f['site'] !== '') try { $web = read_site($f['site']) + $web; } catch (Problem $e) {}
+        $host = strtolower((string) preg_replace('/^www\./', '', (string) parse_url(preg_match('#^https?://#i', $f['site']) ? $f['site'] : 'https://' . $f['site'], PHP_URL_HOST)));
+        $number = '';
+        foreach (array_merge($web['wa'], $listed !== '' ? [$listed] : [], $web['cells']) as $n) {
+            if ($n !== $listed && $host !== '') $s['hosts'][$n] = array_slice(array_unique(array_merge($s['hosts'][$n] ?? [], [$host])), 0, 3);
+            if ($number === '' && count($s['hosts'][$n] ?? []) < 3) $number = $n; // on three websites it is the web designer's or a directory's
+        }
+        $email = strtolower($f['email'] ?: $web['email']);
+        if ($number === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || !takes_mail($email)) { if ($f['site'] !== '') $s['again'][] = [$i, time()]; continue; }
+        $other = (string) preg_replace('/^(00)?27/', '0', (string) preg_replace('/\D/', '', $f['phone']));
+        $found[] = ['firm' => $f['firm'], 'town' => $f['town'], 'province' => $f['province'], 'email' => $email, 'number' => $number, 'sure' => in_array($number, $web['wa'], true), 'other' => $listed === '' && strlen($other) === 10 ? $other : '', 'site' => $f['site'],
+            'found' => implode(' and ', array_filter([$f['src'], $number !== $listed || $f['email'] === '' ? 'their website' : '']))];
+    }
+    $new = locked(function () use ($found, $read) {
+        $list = $read('forty.json'); $known = [];
+        foreach ($list as $x) $known[$x['email']] = $known[$x['number']] = true;
+        $n = 0;
+        foreach ($found as $x) if (!isset($known[$x['email']]) && !isset($known[$x['number']])) { $list[] = $x; $known[$x['email']] = $known[$x['number']] = true; $n++; }
+        if ($n) put_file(folder() . '/forty.json', (string) json_encode($list, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+        return $n;
+    });
+    if ($done) put_file(folder() . '/scout.json', (string) json_encode($s, JSON_INVALID_UTF8_SUBSTITUTE));
+    flock($lock, LOCK_UN);
+    return ['found' => $new, 'read' => $done, 'waiting' => count($raw) - $s['at']];
+}
+function scout_waiting(): int {
+    $n = is_file(DATA . '/raw.json') ? count(json_decode((string) file_get_contents(DATA . '/raw.json'), true) ?: []) : 0;
+    $s = is_file(DATA . '/scout.json') ? (json_decode((string) file_get_contents(DATA . '/scout.json'), true) ?: []) : [];
+    return max(0, $n - ($s['at'] ?? 0));
 }
 /** The email and number a business shows on its own home page or contact page. */
 function read_site(string $url): array {
     if (!preg_match('#^https?://#i', $url)) $url = "https://$url";
-    $out = ['name' => '', 'email' => '', 'phone' => '', 'site' => $url];
+    $out = ['name' => '', 'email' => '', 'phone' => '', 'site' => $url, 'wa' => [], 'cells' => []];
     if (!may_read($url)) throw new Problem('That website asks not to be read by robots.', 403);
     [$code, $html, $at] = fetch_page($url);
     if ($code !== 200) throw new Problem('That website did not answer.', 502);
@@ -144,6 +196,9 @@ function read_site(string $url): array {
         foreach ($m[0] as $e) if (!preg_match('/\.(png|jpe?g|gif|webp|svg|css|js)$|@(example|sentry|wixpress|domain|email)\.|^(you|name|your)/i', $e)) $emails[] = strtolower($e);
         preg_match_all(HUNT_PHONE, (string) preg_replace('/<[^>]+>/', ' ', str_ireplace('tel:', '> ', $page)), $m);
         $phones = array_merge($phones, $m[0]);
+        preg_match_all('#(?:wa\.me/|(?:api|web)\.whatsapp\.com/send/?\?[^"\'<>\s]*?phone=|whatsapp://send/?\?[^"\'<>\s]*?phone=)\+?(\d{9,13})#i', $page, $w);
+        $out['wa'] = array_merge($out['wa'], array_filter(array_map('cell', $w[1])));
+        $out['cells'] = array_merge($out['cells'], array_filter(array_map('cell', $m[0])));
     }
     // An address at the firm's own domain is surely the firm's; a general one is better than one person's.
     usort($emails, function ($a, $b) use ($home) {

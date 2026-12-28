@@ -329,7 +329,7 @@ function settings() {
   const phones = pane('', make('h2', { textContent: 'Phone widget' })), name = make('input', { maxLength: 40, placeholder: 'For example: My iPhone', 'aria-label': 'Name of the phone' });
   const drawPhones = async (key) => {
     const all = (await store.call({ do: 'phones' })).phones;
-    phones.replaceChildren(make('h2', { textContent: 'Phone widget' }), make('p', { className: 'hint' }, 'Shows new emails, WhatsApp requests and the next consultation on an iPhone. Names and subjects are visible to anyone who sees the phone. ', make('a', { href: '../widget/', textContent: 'How to add it' })),
+    phones.replaceChildren(make('h2', { textContent: 'Phone widget' }), make('p', { className: 'hint' }, 'Shows new emails, WhatsApp requests and the next consultation on an iPhone. Names and subjects are visible to anyone who sees the phone. ', make('a', { href: 'show.php/phone-widget.html', textContent: 'How to add it' })),
       ...(key ? [make('div', {}, make('p', { className: 'ok', textContent: 'Copy this key into the widget now. It is shown only once.' }), make('input', { value: key, readOnly: true, 'aria-label': 'Key for the widget' }), make('div', { className: 'acts' }, button('Copy the key', async () => { await navigator.clipboard.writeText(key); say('Copied.'); }, true)))] : []),
       list(all.map((p) => make('div', {}, p.name, make('small', { textContent: `Added ${p.made}. ${p.used ? `Last used ${p.used}.` : 'Not used yet.'}` }), make('div', { className: 'acts' }, button('Cancel this phone', async () => { if (!confirm(`Cancel ${p.name}? Its widget stops working.`)) return; await store.call({ do: 'phones' }, { cancel: p.id }); await drawPhones(); })))), 'No phone is connected.'),
       make('label', {}, 'Add a phone', name), make('div', { className: 'acts' }, button('Make a key', async () => { const made = (await store.call({ do: 'phones' }, { name: name.value })).key; name.value = ''; await drawPhones(made); })));
@@ -365,7 +365,8 @@ addEventListener('hashchange', () => { const to = location.hash.slice(1); if (s 
 const gate = $('gate'), wrong = $('wrong');
 const signIn = () => { gate.hidden = false; $('desk').inert = true; gate.elements.password.focus(); };
 store.session.ended = () => { if (s) wrong.textContent = 'You were signed out. Sign in to go on; what you typed is still here.'; signIn(); };
-async function enter() { const before = s; s = await store.load(); gate.hidden = true; $('desk').hidden = false; $('desk').inert = false; if (before) badges(); else show(); }
+const page = /^[a-z-]+\.html$/.exec(new URLSearchParams(location.search).get('to'))?.[0]; // a members' page that asked for the password first
+async function enter() { const before = s; s = await store.load(); if (page) return location.replace(`show.php/${page}`); gate.hidden = true; $('desk').hidden = false; $('desk').inert = false; if (before) badges(); else show(); }
 gate.onsubmit = (e) => { e.preventDefault(); wrong.textContent = ''; const b = gate.querySelector('button'); b.disabled = true;
   (async () => { const { password } = gate.elements; await store.call({ do: 'login' }, { password: password.value }); $('weak').hidden = password.value.length >= 12; password.value = ''; await enter(); })().catch((err) => { wrong.textContent = err.message; }).finally(() => { b.disabled = false; }); };
 $('out').onclick = async () => { await store.call({ do: 'logout' }, {}).catch(() => {}); location.reload(); };
