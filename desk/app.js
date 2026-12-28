@@ -4,7 +4,8 @@ import { readMail } from './desk.mjs';
 import { AUTOMATIC, FOLLOW, QUICK, fill, suggest } from './whatsapp.mjs';
 import { MAILBOXES } from './mailboxes.mjs';
 import { STATUSES, canUse, conflicts, doubleBooked, readEnquiry, slotText, toCsv, toIcs, waNumber } from './enquiries.mjs';
-import { DIVORCE_SET, DOCUMENTS, FIELDS, blocksOf, fieldsOf, makeDocument, missing } from './documents.mjs';
+import { DOCUMENTS, FIELDS, applies, blocksOf, fieldsOf, filled, makeDocument, missing } from './documents.mjs';
+import { SECTIONS, checks, divorceSet, rowsOf } from './divorce.mjs';
 import { makePdf } from './pdf.mjs';
 import { hunter } from './hunter.js';
 
@@ -225,59 +226,80 @@ function email() {
 }
 
 // ---- Legal Document Generator ----
-const doc = { ids: ['summons'], given: {}, matter: '' };
-const start = (k) => FIELDS[k][2]?.start ?? (Array.isArray(FIELDS[k][1]) ? FIELDS[k][1][0] : '');
+const doc = { one: '', given: {}, matter: '', open: new Set(['Court and case', 'Details']) }; // one: a single document, or '' for the divorce papers
 /** The document on the page: the same blocks the Word file is made from. */
 function paper(blocks) {
-  const t = (tag, cls, text) => make(tag, { className: cls, textContent: text });
+  const bold = (text) => String(text).split(/(\u0002[^\u0003]*\u0003)/).filter(Boolean).map((x) => (x[0] === '\u0002' ? make('b', { textContent: x.slice(1, -1) }) : x));
+  const t = (tag, cls, text) => make(tag, { className: cls }, ...bold(text));
   return blocks.map((b) => { const [k, v] = Object.entries(b)[0];
     if (k === 'rows' || k === 'table') return make('table', { className: k }, make('tbody', {}, ...v.map((r, i) => make('tr', {}, ...r.map((c, n) => t((k === 'rows' ? n === 0 : i === 0) ? 'th' : 'td', '', c))))));
     if (k === 'pair') return make('div', { className: 'pair' }, t('b', '', v[0]), t('b', '', v[1]));
     if (k === 'brand') return make('header', {}, t('b', '', 'BBM LEGAL'), t('small', '', `083 762 7112   |   enquiries@bbm.africa   |   ${v}`));
     if (k === 'gap') return t('p', 'gap', '');
-    return t(k === 'h' ? 'h3' : k === 'big' ? 'h2' : 'p', k, k === 'li' ? `\u2610  ${v}` : v); });
+    if (k === 'two') return make('div', { className: 'two' }, ...v.map((side) => make('div', {}, ...side.map((x) => t('p', '', x)))));
+    return t(k === 'h' || k === 's' ? 'h3' : k === 'big' ? 'h2' : 'p', k, k === 'li' ? `\u2610  ${v}` : v); });
 }
 function documents() {
-  const sheet = make('div', { id: 'paper' }), left = make('p', { className: 'hint', 'aria-live': 'polite' }), inputs = make('div', { className: 'fields' });
-  const given = () => Object.fromEntries(fieldsOf(doc.ids).map((k) => [k, doc.given[k] ?? start(k)]));
+  const sheet = make('div', { id: 'paper' }), left = make('p', { className: 'hint', 'aria-live': 'polite' }), notes = make('ul', { className: 'hint notes' }), jump = make('div', { className: 'acts jump' }), fields = new Map(), counts = new Map();
+  const papers = () => (doc.one ? [doc.one] : divorceSet(doc.given)), asked = () => (doc.one ? [doc.one] : divorceSet({}));
+  const given = () => filled(asked(), doc.given), title = (id) => DOCUMENTS.find((d) => d.id === id).title.replace(': divorce', '');
   const redraw = () => {
-    sheet.replaceChildren(...doc.ids.map((id) => make('article', {}, ...paper(blocksOf(id, given(), s.today)))));
-    const empty = missing(doc.ids, given());
-    left.textContent = empty.length ? `Still open: ${empty.join('; ')}. Open details show in [brackets].` : 'All details are filled in.';
+    const now = given(), empty = missing(papers(), now), wanted = fieldsOf(papers());
+    sheet.replaceChildren(...papers().map((id) => make('article', { id: `paper-${id}`, className: DOCUMENTS.find((d) => d.id === id).group === 'Court papers' ? 'court' : '' }, ...paper(blocksOf(id, now, s.today)))));
+    jump.replaceChildren(...(doc.one ? [] : papers().map((id) => button(title(id), () => document.getElementById(`paper-${id}`).scrollIntoView({ behavior: 'smooth' })))));
+    for (const [k, el] of fields) el.hidden = !applies(k, now) || !wanted.includes(k);
+    for (const [el, keys] of counts) { const open = keys.filter((k) => !fields.get(k).hidden && empty.includes(FIELDS[k][0])).length; el.textContent = open ? `${open} open` : 'Nothing open'; }
+    left.textContent = empty.length ? `${empty.length} ${empty.length === 1 ? 'detail is' : 'details are'} still open: ${empty.join('; ')}. Open details show in [brackets].` : 'All details are filled in.';
+    notes.replaceChildren(...(doc.one ? [] : checks(now, s.today)).map((x) => make('li', { textContent: x })));
   };
   /** The Word file, and a PDF of it to the documents mailbox. The same document is not sent twice in a row. */
   const file = () => {
-    const now = given(), key = JSON.stringify([doc.ids, now]);
+    const now = given(), ids = papers(), key = JSON.stringify([ids, now]);
     if (doc.filed !== key) {
-      const pdf = makePdf(doc.ids, now, s.today), whose = s.matters.find((m) => m.id === doc.matter)?.name;
+      const pdf = makePdf(ids, now, s.today), whose = s.matters.find((m) => m.id === doc.matter)?.name;
       doc.filed = key;
       store.call({ do: 'document' }, { title: `${pdf.title}${whose ? `: ${whose}` : ''}`, name: pdf.name, data: base64(pdf.bytes) })
         .then(() => say('A PDF copy was sent to documents@bbm.africa.'), (e) => { doc.filed = ''; alert(`The PDF copy was NOT sent to documents@bbm.africa. ${e.message} Download or print the document again to retry.`); });
     }
-    return makeDocument(doc.ids, now, s.today);
+    return makeDocument(ids, now, s.today);
   };
-  const kind = make('select', { 'aria-label': 'Document' }, make('option', { value: DIVORCE_SET.join(), textContent: 'Divorce papers: index, summons, particulars and settlement in one file' }),
+  const kind = make('select', { 'aria-label': 'Document' }, make('option', { value: '', textContent: 'Divorce papers: the complete set in one file' }),
     ...[...new Set(DOCUMENTS.map((d) => d.group))].map((g) => { const o = make('optgroup', { label: g }); o.append(...DOCUMENTS.filter((d) => d.group === g).map((d) => make('option', { value: d.id, textContent: d.title }))); return o; }));
-  kind.value = doc.ids.join(); kind.onchange = () => { doc.ids = kind.value.split(','); draw(); };
-  const input = (k) => {
-    const [label, how, extra] = FIELDS[k], value = doc.given[k] ?? start(k), name = `d-${k}`;
-    const el = Array.isArray(how) ? make('select', { name }, ...how.map((o) => make('option', { textContent: o }))) : how === 'area' ? make('textarea', { name, rows: 4 }) : make('input', { name, type: how === 'date' ? 'date' : 'text', autocomplete: 'off' });
-    el.value = value; el.oninput = () => { doc.given[k] = el.value; doc.dirty = true; redraw(); };
-    return make('label', { className: how === 'area' ? 'wide' : '' }, `${label}${extra?.optional ? ' (if any)' : ''}`, el, extra?.hint && make('small', { textContent: extra.hint }));
+  kind.value = doc.one; kind.onchange = () => { doc.one = kind.value; draw(); };
+  const typed = (k, value) => { doc.given[k] = value; doc.dirty = true; redraw(); };
+  const control = (how, props) => (Array.isArray(how) ? make('select', props, ...how.map((o) => make('option', { textContent: o }))) : how === 'area' ? make('textarea', { ...props, rows: 4 }) : make('input', { ...props, type: how === 'date' ? 'date' : 'text', autocomplete: 'off' }));
+  /** Children, property, debts and annexures: items added one by one, saved as text. */
+  const items = (k, { list: columns, add }) => {
+    const box = make('div', { className: 'items' }), rows = rowsOf(k, given()[k]), keep = () => typed(k, JSON.stringify(rows));
+    const show = () => box.replaceChildren(...rows.map((row, i) => make('fieldset', {}, make('legend', { textContent: k === 'annexures' ? `Annexure ${String.fromCharCode(65 + (i % 26))}` : `${i + 1}` }), ...columns.map(([c, label, how]) => {
+      const el = control(how, { name: `d-${k}-${i}-${c}` }); if (row[c]) el.value = row[c]; el.oninput = () => { row[c] = el.value; keep(); }; return make('label', {}, label, el);
+    }), button('Remove', () => { rows.splice(i, 1); keep(); show(); }))), button(add, () => { rows.push(Object.fromEntries(columns.filter(([, , how]) => Array.isArray(how)).map(([c, , how]) => [c, how[0]]))); keep(); show(); box.querySelector('fieldset:last-of-type').querySelector('input,select').focus(); }));
+    show(); return box;
   };
-  inputs.append(...fieldsOf(doc.ids).map(input)); redraw();
+  const input = (k) => {
+    const [label, how, extra] = FIELDS[k], text = `${label}${extra?.optional ? ' (if any)' : ''}`;
+    if (how?.list) return make('div', { className: 'wide' }, make('b', { textContent: text }), items(k, how));
+    const el = control(how, { name: `d-${k}` }); el.value = given()[k]; el.oninput = () => typed(k, el.value);
+    return make('label', { className: how === 'area' ? 'wide' : '' }, text, el, extra?.hint && make('small', { textContent: extra.hint }));
+  };
+  const all = fieldsOf(asked()), inSection = new Set(SECTIONS.flatMap(([, keys]) => keys));
+  const parts = [...SECTIONS, ['Details', all.filter((k) => !inSection.has(k))]].map(([name, keys]) => [name, keys.filter((k) => all.includes(k))]).filter(([, keys]) => keys.length).map(([name, keys], _, { length }) => {
+    const count = make('small'), el = make('details', { className: 'pane part', open: length < 3 || doc.open.has(name) }, make('summary', {}, make('h2', { textContent: name }), count), make('div', { className: 'fields' }, ...keys.map((k) => { const x = input(k); fields.set(k, x); return x; })));
+    counts.set(count, keys); el.ontoggle = () => { if (el.open) doc.open.add(name); else doc.open.delete(name); }; return el;
+  });
+  redraw();
   const name = make('input', { value: s.matters.find((m) => m.id === doc.matter)?.name ?? '', placeholder: 'For example: Nkosi and Nkosi', maxLength: 120, 'aria-label': 'Name of the matter' });
   const saved = make('select', { 'aria-label': 'Saved matters' }, make('option', { value: '', textContent: 'New matter' }), ...[...s.matters].sort((a, b) => a.name.localeCompare(b.name)).map((m) => make('option', { value: m.id, textContent: `${m.name}, saved ${m.saved}` })));
   saved.value = doc.matter;
   saved.onchange = () => { if (doc.dirty && !confirm('The details you typed were not saved. Leave them?')) { saved.value = doc.matter; return; } const m = s.matters.find((x) => x.id === saved.value); Object.assign(doc, { matter: saved.value, given: { ...m?.given }, dirty: false }); draw(); };
-  const draftOnly = doc.ids.some((id) => DOCUMENTS.find((d) => d.id === id).draft);
+  const draftOnly = papers().some((id) => DOCUMENTS.find((d) => d.id === id).draft);
   return [head('Legal Document Generator', 'Fill in the details once. Every document that needs them uses them. When you download, print or email one, a PDF copy goes to documents@bbm.africa.', make('div', { className: 'acts' },
-    button('Download Word file', () => { const f = file(); save(f.name, new Blob([f.bytes], { type: f.type })); }, true), button('Print or save as PDF', () => { file(); print(); }),
+    button('Download Word file', () => { const f = file(); save(f.name, new Blob([f.bytes], { type: f.type })); }, true), button('Download PDF', () => { file(); const f = makePdf(papers(), given(), s.today); save(f.name, new Blob([f.bytes], { type: f.type })); }), button('Print', () => { file(); print(); }),
     button('Email it', () => { const f = file(); compose({ subject: `${f.title} from BBM Legal`, text: `Good day,\n\nPlease find attached: ${f.title.toLowerCase()}.\n\nBBM Legal\n083 762 7112`, files: [f] }); }))),
   make('div', { className: 'grid docs' }, make('div', {}, pane('', make('h2', { textContent: 'Document' }), kind, draftOnly && make('p', { className: 'hint', textContent: 'This is a draft. An attorney must check it before it is filed, sent or signed.' })),
     pane('', make('h2', { textContent: 'Matter' }), saved, make('div', { className: 'inline' }, name, button('Save matter', async () => { const r = await store.change('POST', doc.matter ? `matters/${doc.matter}` : 'matters', { name: name.value, given: { ...doc.given } }); Object.assign(doc, { matter: r.id, dirty: false }); await refresh(); say('Matter saved.'); })),
       doc.matter && make('div', { className: 'acts' }, button('Delete matter', async () => { if (!confirm(`Delete the saved details of ${name.value}? This cannot be undone.`)) return; await store.change('DELETE', `matters/${doc.matter}`); Object.assign(doc, { matter: '', given: {}, dirty: false }); await refresh(); say('Deleted.'); }))),
-    inputs.children.length && pane('', make('h2', { textContent: 'Details' }), left, inputs)), sheet)];
+    all.length && pane('', left, notes), ...parts), make('div', {}, jump, sheet))];
 }
 
 // ---- Settings ----
