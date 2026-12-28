@@ -1,6 +1,6 @@
 <?php
-// BBM Leads Hunter: finds public business details, and sends the emails a member approved.
-// The rules that matter are checked here and not only on the screen: one request for permission per address, ever;
+// BBM Leads Hunter: finds public business details. pipeline.php sends the emails.
+// The rules that matter are checked there and not only on the screen: one request for permission per address, ever;
 // marketing only to a lead that said yes; never to someone who said no; a daily limit; an ending that cannot be left out.
 
 const HUNT_DAILY = 30;
@@ -174,38 +174,4 @@ function mail_people(): array {
         $out[$email] = ['name' => $name, 'email' => $email, 'phone' => $phone !== '' ? $phone : ($old['phone'] ?? ''), 'at' => $m['at'], 'text' => preg_match('/^.{0,300}/us', $text, $t) ? $t[0] : '', 'urgent' => $urgent || !empty($old['urgent'])];
     }
     return array_values($out);
-}
-
-// ---- Sending ----
-/** Sends one approved email. The address comes from the saved lead: the screen only says which lead and which words. */
-function hunt_send(array $m): void {
-    $st = json_decode(read_state()[1], true) ?: [];
-    $lead = null;
-    foreach ($st['leads'] ?? [] as $l) if (($l['id'] ?? '') === ($m['id'] ?? null)) $lead = $l;
-    if (!$lead) throw new Problem('That lead is no longer here.', 404);
-    $to = strtolower((string) ($lead['email'] ?? ''));
-    if (!filter_var($to, FILTER_VALIDATE_EMAIL) || preg_match('/[,;\s]/', $to)) throw new Problem('This lead has no proper email address.', 400);
-    if (in_array($to, $st['never'] ?? [], true)) throw new Problem('This lead asked us not to write.', 403);
-    $yes = $lead['stage'] === 'Said yes' && preg_match('/^\d{4}-\d\d-\d\d$/', (string) $lead['yes']);
-    if (!$yes && $lead['stage'] !== 'New') throw new Problem('We already asked this lead. We may only write again after a yes.', 409);
-    if (trim((string) ($m['text'] ?? '')) === '' || trim((string) ($m['subject'] ?? '')) === '') throw new Problem('Write the subject and the message first.', 400);
-    if (!$yes && trim((string) ($lead['found'] ?? '')) === '') throw new Problem('Say where this address came from first.', 400);
-    $path = folder() . '/asked.json';
-    $key = hash('sha256', $to);
-    $note = function (bool $add) use ($path, $key) {
-        return locked(function () use ($path, $key, $add) {
-            $all = is_file($path) ? (json_decode((string) file_get_contents($path), true) ?: []) : [];
-            if ($add && isset($all[$key])) return false;
-            if ($add) $all[$key] = gmdate('Y-m-d', time() + 7200); else unset($all[$key]);
-            put_file($path, (string) json_encode((object) $all));
-            return true;
-        });
-    };
-    if (!$yes && !$note(true)) throw new Problem('We already asked this lead. We may only write again after a yes.', 409);
-    try {
-        if (!allowed('hunt day', HUNT_DAILY, 86400)) throw new Problem('Today\'s limit of ' . HUNT_DAILY . ' emails is reached. Go on tomorrow.', 429);
-        $end = "\n\n--\nBBM Legal, 083 762 7112, enquiries@" . MAIL_DOMAIN . "\n" . ($yes ? "You said yes to our emails on {$lead['yes']}. Reply STOP and we will not write again."
-            : 'Where we found your address: ' . one_line((string) $lead['found']) . '. We write once to ask. Reply NO, or do not reply, and you will get no marketing from us.');
-        send_mail(['box' => 'enquiries', 'to' => $to, 'subject' => (string) $m['subject'], 'text' => rtrim((string) $m['text']) . $end]);
-    } catch (Throwable $e) { if (!$yes) $note(false); throw $e; }
 }

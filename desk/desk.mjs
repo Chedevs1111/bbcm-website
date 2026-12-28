@@ -7,7 +7,7 @@ import { boxOf } from './mailboxes.mjs';
 import { DOCUMENTS, FIELDS as DETAILS } from './documents.mjs';
 import { STATUSES, conflicts, readEnquiry, slotText, waNumber } from './enquiries.mjs';
 import { AUTOMATIC, FOLLOW, QUICK, barred, readWhatsApp } from './whatsapp.mjs';
-import { TEXTS as LEAD_TEXTS, handleLeads } from './leads.mjs';
+import { TEXTS as LEAD_TEXTS, handleLeads, registryFresh, wording } from './leads.mjs';
 
 const BOOKED = 'Consultation booked';
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -18,6 +18,7 @@ const trim = (v, n) => String(v ?? '').trim().slice(0, n);
 
 export const blank = () => ({
   enquiries: [], log: [], chats: [], attorneys: [], texts: {}, offers: {}, matters: [], leads: [], leadTexts: {}, never: [],
+  pipeline: { add: true, ask: false, follow: false, report: true, registry: '' }, // the same as in pipeline.php
   settings: { times: '09:00, 11:00, 14:00', closed: '2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-28, 2026-12-29, 2026-12-30, 2026-12-31' },
 });
 
@@ -162,6 +163,18 @@ export function handle(st, method, path, body = {}, ms = Date.now()) {
   }
   if (what === 'leads') return handleLeads(st, method, id, action, body, now, log, (b) => add(st, now, b, 'lead'));
   if (route === 'POST leadtexts') { if (!(body.key in LEAD_TEXTS)) throw new Error('Unknown message'); st.leadTexts[body.key] = { subject: trim(body.subject, 150), text: trim(body.text, 4000) }; return {}; }
+  if (route === 'POST queue') { for (const m of body.items) handleLeads(st, 'POST', m.id, 'queue', { ...m, first: body.items.length === 1 }, now, log); log(st, now, 'Leads Hunter', `Approved ${body.items.length} email${body.items.length === 1 ? '' : 's'}`); return {}; }
+  if (route === 'POST pipeline') {
+    const p = st.pipeline, { key, value } = body;
+    if (key === 'registry') { if (value && !registryFresh(value, now.day)) throw new Error('Use a date in the last 30 days'); p.registry = value; return {}; }
+    if (!['add', 'ask', 'follow', 'report'].includes(key)) throw new Error('Unknown agent');
+    if (value && (key === 'ask' || key === 'follow')) {
+      if (!registryFresh(p.registry, now.day)) throw new Error('First fill in the date on which your list was checked against the National Opt-Out Registry');
+      for (const k of key === 'ask' ? ['ask'] : ['yes', 'yes2', 'yes3']) st.leadTexts[k] = wording(st, k); // the agents send only words that were saved
+    }
+    p[key] = Boolean(value); log(st, now, 'Leads Hunter', `Turned the ${{ add: 'Finder', ask: 'Sender', follow: 'Follow-up', report: 'Reporter' }[key]} agent ${value ? 'on' : 'off'}`);
+    return {};
+  }
   if (route === 'DELETE matters') { const m = find(st.matters); st.matters = st.matters.filter((x) => x !== m); return {}; }
   if (route === 'POST settings') {
     const v = trim(body.value, 1500), k = body.key;

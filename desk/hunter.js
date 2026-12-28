@@ -1,13 +1,15 @@
-// The BBM Leads Hunter screen: find, choose, send, follow up. Nothing is emailed until a member presses Send.
-import { DAILY, STAGES, answerIn, ending, fill, readText, textFor, wording, TEXTS } from './leads.mjs';
+// The BBM Leads Hunter screen: the pipeline, its agents, the daily report and the leads themselves.
+// A member approves the words; pipeline.php on the server sends the emails, also when no screen is open.
+import { DAILY, STAGES, answerIn, canWrite, ending, fill, readText, registryFresh, textFor, wording, TEXTS } from './leads.mjs';
 import { fullDay, leadsBook, phone } from './excel.mjs';
 
-const GAP = 20e3; // one email every 20 seconds, so that mail servers do not take it for spam
-const chosen = new Set(), drafts = {};
-let forty = null, wanted = '', key = 'ask', pasted = '', source = '', where = '', busy = '', stop = false, shown = {}, paint = () => {};
+const chosen = new Set();
+let forty = null, agents = null, wanted = '', pasted = '', source = '', where = '', busy = '', stop = false, shown = {}, paint = () => {};
 addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
+/** The minute check found a newer desk: show it without touching what someone is typing. */
+export const repaint = () => paint();
 
-export function hunter({ make, pane, button, head, say, call, change: save, get, go }) {
+export function hunter({ make, pane, button, head, say, call, change: save, reload, get, go }) {
   const change = async (...what) => { const r = await save(...what); paint(); return r; };
   const s = get, waiting = () => s().leads.filter((l) => l.stage === 'New');
   const text = (tag, content, className = '') => make(tag, { textContent: content, className });
@@ -30,21 +32,15 @@ export function hunter({ make, pane, button, head, say, call, change: save, get,
     } while (r.owed > 0 && !stop);
     return { added, known, left: r.left };
   };
-  const people = async () => {
-    tell('Reading your three mailboxes\u2026');
-    const found = (await call({ do: 'hunt-mail' })).people;
-    let heard = 0;
-    for (const p of found) { const l = s().leads.find((x) => x.email === p.email && x.asked && ['Asked', 'Said yes'].includes(x.stage)); if (l && p.at >= (l.last || l.asked) && l.heard !== p.at) { await change('POST', `leads/${l.id}/reply`, { text: p.text, at: p.at }); heard++; } }
-    return { heard, found };
-  };
+  const people = async () => { tell('Reading your three mailboxes\u2026'); return (await call({ do: 'hunt-mail' })).people; };
   // Someone who may be in danger, or who asked for no email, must not get one from here.
-  const fromMail = ({ found }) => found.filter((p) => !p.urgent).map((p) => ({ name: p.name, email: p.email, phone: p.phone, about: 'Wrote to us', found: 'an email you sent us' }));
+  const fromMail = (found) => found.filter((p) => !p.urgent).map((p) => ({ name: p.name, email: p.email, phone: p.phone, about: 'Wrote to us', found: 'an email you sent us' }));
 
-  const find = pane('', make('h2', { textContent: '1. Find' }),
-    make('p', { className: 'hint', textContent: '10 new law firms from across Africa for every day. They are added when this page is opened, and missed days are made up.' }),
+  const find = make('details', { className: 'pane part full', open: Boolean(pasted) }, make('summary', {}, make('h2', { textContent: 'Find more leads' }), make('small')),
+    make('p', { className: 'hint', textContent: '10 more law firms from across Africa for every day. They are added when this page is opened, and missed days are made up.' }),
     make('div', { className: 'acts' },
       button('Find 10 more law firms', job(async () => { const r = await firms(1); result(r, ` ${r.left.toLocaleString('en-ZA')} more are waiting on the list.`); }), true),
-      button('People who emailed us', job(async () => { const r = await people(); result(await add(fromMail(r)), r.heard ? ` ${r.heard} replied.` : ''); }))),
+      button('People who emailed us', job(async () => { result(await add(fromMail(await people()))); }))),
     make('details', { open: Boolean(pasted) }, make('summary', { textContent: 'Add your own' }),
       make('label', {}, 'Paste websites, emails, numbers or a whole list, one business on each line', make('textarea', { value: pasted, rows: 5, placeholder: 'Example Attorneys, info@example.co.za, 012 345 6789\nwww.example.co.za', oninput: (e) => { pasted = e.target.value; } })),
       make('label', {}, 'Where did you find them? The email must say so.', make('input', { value: source, maxLength: 100, placeholder: 'For example: the Legal Practice Council directory', oninput: (e) => { source = e.target.value; } })),
@@ -72,59 +68,99 @@ export function hunter({ make, pane, button, head, say, call, change: save, get,
   if (forty) drawDaily(); else daily.append(make('h2', { textContent: 'Attorney leads' }), text('p', 'Getting today\u2019s 40\u2026', 'hint'));
   loadDaily().catch((e) => { if (!forty) daily.replaceChildren(make('h2', { textContent: 'Attorney leads' }), text('p', e.message, 'warn')); });
 
-  const sample = () => s().leads.find((l) => ['New', 'Said yes'].includes(l.stage) && textFor(l) === key) ?? { name: 'Example Attorneys', found: 'your website', stage: key === 'yes' ? 'Said yes' : 'New', yes: s().today };
-  const draft = () => drafts[key] ?? wording(s(), key);
-  const subject = make('input', { maxLength: 150 }), words = make('textarea', { rows: 11, maxLength: 4000 }), preview = make('div', { className: 'letter' });
-  const look = () => { const l = sample(); preview.textContent = `Subject: ${fill(draft().subject, l)}\n\n${fill(draft().text, l)}${ending(l)}`; };
-  const load = () => { subject.value = draft().subject; words.value = draft().text; look(); };
-  subject.oninput = words.oninput = () => { drafts[key] = { subject: subject.value, text: words.value }; look(); };
-  const which = make('select', { 'aria-label': 'Message' }, ...Object.entries(TEXTS).map(([value, t]) => make('option', { value, textContent: t[0] })));
-  which.value = key; which.onchange = () => { key = which.value; load(); }; load();
-  const message = pane('', make('h2', { textContent: '2. Check the message' }), which, make('label', {}, 'Subject', subject), make('label', {}, 'Message. {name} becomes the name of the firm.', words),
-    make('div', { className: 'acts' }, button('Save the message', async () => { await change('POST', 'leadtexts', { key, ...draft() }); delete drafts[key]; say('Message saved.'); })),
-    make('details', {}, make('summary', { textContent: 'See the whole email' }), preview));
+  // ---- The email window: one lead or many, personal or the standard words ----
+  const write = (leads) => {
+    const kinds = [...new Set(leads.map(textFor))], many = leads.length > 1;
+    if (!leads.length) throw new Error('Tick the leads to email first.');
+    if (kinds.length > 1) throw new Error('These leads need different messages. Choose leads from one column, and of one kind, at a time.');
+    const key = kinds[0], std = wording(s(), key), start = many ? std : { subject: fill(std.subject, leads[0]), text: fill(std.text, leads[0]) }; let at = 0;
+    const subject = make('input', { maxLength: 150, value: start.subject }), words = make('textarea', { rows: 12, maxLength: 4000, value: start.text }), preview = make('div', { className: 'letter' }), whose = make('p', { className: 'hint' });
+    const look = () => { const l = leads[at]; whose.textContent = many ? `Email ${at + 1} of ${leads.length}: ${l.name || l.email}` : `To ${l.email}`; preview.textContent = `Subject: ${fill(subject.value, l)}\n\n${fill(words.value, l)}${ending(l)}`; };
+    const turn = (n) => button(n < 0 ? 'Previous' : 'Next', () => { at = (at + n + leads.length) % leads.length; look(); });
+    subject.oninput = words.oninput = look; look();
+    const box = make('dialog', { className: 'compose', 'aria-label': 'Write an email' });
+    const close = () => { box.close(); box.remove(); };
+    box.oncancel = (e) => { if (subject.value !== start.subject || words.value !== start.text) { e.preventDefault(); if (confirm('Leave this email? What you typed is not kept.')) close(); } };
+    box.append(make('div', { className: 'bar' }, make('h2', { textContent: many ? `Email ${leads.length} law firms` : `Email ${leads[0].name || leads[0].email}` }), button('Close', () => { if ((subject.value === start.subject && words.value === start.text) || confirm('Leave this email? What you typed is not kept.')) close(); })),
+      make('div', { className: 'grid' },
+        make('div', {}, text('p', TEXTS[key][0], 'hint'), make('label', {}, 'Subject', subject), make('label', {}, many ? 'Message. {name} and {town} become those of each firm.' : 'Message. Change anything you like for this firm.', words),
+          many && make('div', { className: 'acts' }, button('Keep as the standard message', async () => { await change('POST', 'leadtexts', { key, subject: subject.value, text: words.value }); say('Saved. The agents use these words too.'); }))),
+        make('div', {}, make('b', { textContent: 'This is what they get' }), whose, preview, many && make('div', { className: 'acts' }, turn(-1), turn(1)))),
+      make('div', { className: 'acts end' }, button(many ? `Send to ${leads.length} firms` : 'Send', async () => {
+        await change('POST', 'queue', { items: leads.map((l) => ({ id: l.id, subject: fill(subject.value, l), text: fill(words.value, l) })) });
+        leads.forEach((l) => chosen.delete(l.id)); close(); await work();
+        const left = s().leads.filter((l) => l.queue).length;
+        say(!agents.open ? 'Approved. Emails go out on working days from 08:00 to 17:00.' : left ? `Sending. ${left} still to go, one every 5 minutes. You can close this page.` : 'Sent.');
+      }, true)));
+    document.body.append(box); box.showModal(); subject.focus();
+  };
 
-  async function send() {
-    const all = s().leads.filter((l) => chosen.has(l.id) && l.email && ['New', 'Said yes'].includes(l.stage));
-    if (Object.keys(drafts).length) throw new Error('Save the message first.');
-    if (!all.length) throw new Error('Tick the leads to email first.');
-    const asks = all.filter((l) => l.stage === 'New').length;
-    if (!confirm(`Send ${all.length} email${all.length === 1 ? '' : 's'} from enquiries@bbm.africa? ${asks} ask${asks === 1 ? 's' : ''} permission for the first and only time. One goes out every 20 seconds, so keep this page open.`)) return;
-    let done = 0;
-    for (const l of all) {
-      if (stop) break;
-      if (done) await new Promise((r) => { setTimeout(r, GAP); });
-      if (stop) break;
-      tell(`Sending ${done + 1} of ${all.length}: ${l.name || l.email}`);
-      const t = wording(s(), textFor(l));
-      let at; // the server's clock, so that a reply is never missed because this computer's clock is wrong
-      try { ({ at } = await call({ do: 'hunt-send' }, { id: l.id, subject: fill(t.subject, l), text: fill(t.text, l) })); } catch (e) { if (e.status !== 409) { say(`Stopped after ${done}. ${e.message}`); return; } }
-      await change('POST', `leads/${l.id}/sent`, { at }); chosen.delete(l.id); done++;
-    }
-    say(`${done} email${done === 1 ? '' : 's'} sent.`);
-  }
+  // ---- The agents and the report ----
+  /** Lets the agents on the server do one round now, and shows what changed. */
+  const work = async () => { agents = await call({ do: 'agents' }, {}); await reload(); paint(); drawAgents(); drawReport(); };
+  const team = pane('team'), report = pane('');
+  const drawAgents = () => {
+    const p = s().pipeline, fresh = registryFresh(p.registry, s().today);
+    const row = (key, name, what) => {
+      const i = make('input', { type: 'checkbox', checked: p[key], onchange: async () => { i.disabled = true; try { await change('POST', 'pipeline', { key, value: i.checked }); } catch (e) { say(e.message); } drawAgents(); } });
+      return make('label', { className: 'switch' }, make('span', {}, name, make('small', { textContent: what })), i);
+    };
+    const date = make('input', { type: 'date', value: p.registry, max: s().today, 'aria-label': 'Date of the last check' });
+    team.replaceChildren(...[make('h2', { textContent: 'Your agents' }),
+      row('add', 'Finder', 'Adds 40 South African law firms to the pipeline each weekday morning'),
+      row('ask', 'Sender', `Asks new South African firms for permission by itself, up to ${DAILY} emails a day in all`),
+      row('follow', 'Follow-up', 'Writes to those who said yes: at once, after 4 days and after 7 more. It stops when they answer'),
+      make('div', { className: 'switch' }, make('span', {}, 'Inbox', make('small', { textContent: 'Puts each answer on its firm. A no is final at once; you confirm each yes' })), text('span', 'Always on', 'ok')),
+      row('report', 'Reporter', 'Reports what was sent and received, each weekday at 18:00'),
+      make('div', { className: 'switch' }, make('span', {}, 'Opt-Out Registry', make('small', {}, fresh ? `Checked on ${p.registry}. Check again within 30 days. ` : 'The Sender and Follow-up agents wait until your list was checked in the last 30 days. ', make('a', { href: 'https://thencc.org.za/', target: '_blank', rel: 'noopener noreferrer', textContent: 'National Consumer Commission' }))),
+        make('div', { className: 'inline' }, date, button('Save', async () => { await change('POST', 'pipeline', { key: 'registry', value: date.value }); drawAgents(); say('Saved.'); }))),
+      agents && text('p', agents.timer ? `The agents last worked at ${agents.timer.slice(11)} on ${agents.timer.slice(0, 10)}, also while this page is closed.` : 'The timer on the server has not run yet.', agents.timer ? 'hint' : 'warn'),
+      ...(agents?.wrong ?? []).map((w) => text('p', w, 'warn'))].filter(Boolean));
+  };
+  let which = '';
+  const drawReport = () => {
+    const days = Object.keys(agents.reports), r = agents.reports[which], words = r ? r.short : agents.today;
+    const choose = make('select', { 'aria-label': 'Report', onchange: () => { which = choose.value; drawReport(); } }, make('option', { value: '', textContent: 'Today so far' }), ...days.map((d) => make('option', { value: d, textContent: fullDay(d) }))); choose.value = r ? which : '';
+    const number = make('input', { inputMode: 'tel', placeholder: '083 762 7112' }), id = make('input', { inputMode: 'numeric', autocomplete: 'off' }), token = make('input', { type: 'password', autocomplete: 'off' });
+    const link = async (body, done) => { agents = await call({ do: 'whatsapp' }, body); drawReport(); say(done); };
+    const template = 'BBM Legal daily report for {{1}}.\n\nEmails sent: {{2}}\nEmails received: {{3}}\nWhatsApps sent: {{4}}\nWhatsApps received: {{5}}\nLaw firms asked: {{6}}\nLaw firms that replied: {{7}}\nSaid yes: {{8}}\nReplies waiting for you: {{9}}\n\nOpen the desk for the full list.';
+    report.replaceChildren(...[make('div', { className: 'bar' }, make('h2', { textContent: 'Daily report' }), choose), make('div', { className: 'letter', textContent: words }),
+      r && text('p', `Email: ${r.email}. WhatsApp: ${r.whatsapp}.`, 'hint'),
+      make('div', { className: 'acts' }, make('a', { className: 'do main', href: `https://wa.me/?text=${encodeURIComponent(words)}`, target: '_blank', rel: 'noopener noreferrer', textContent: 'Send on WhatsApp' }), button('Copy', async () => { await navigator.clipboard.writeText(words); say('Copied.'); })),
+      agents.whatsapp ? make('div', {}, text('p', `At 18:00 the report goes by itself to the WhatsApp number ending in ${agents.whatsapp}, and by email.`, 'ok'), make('div', { className: 'acts' }, button('Send a test now', () => link({ test: 1 }, 'The test was sent. Look at WhatsApp.')), button('Disconnect', async () => { if (confirm('Stop the automatic WhatsApp report?')) await link({ off: 1 }, 'Disconnected.'); })))
+        : make('details', {}, make('summary', { textContent: 'Get it on WhatsApp by itself' }),
+          text('p', 'At 18:00 the report already goes to enquiries@bbm.africa. For WhatsApp to send by itself, Meta needs a WhatsApp Business Platform account:', 'hint'),
+          make('ol', {}, make('li', {}, 'Open an account at ', make('a', { href: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started', target: '_blank', rel: 'noopener noreferrer', textContent: 'Meta for Developers' }), ' and add WhatsApp.'), text('li', 'Make a message template named bbm_daily_report, category Utility, language English, with the words below, and wait until Meta approves it.'), text('li', 'Make an access token for a system user, then fill in the three boxes here.')),
+          make('div', { className: 'letter', textContent: template }), button('Copy the template', async () => { await navigator.clipboard.writeText(template); say('Copied.'); }),
+          make('label', {}, 'WhatsApp number that gets the report', number), make('label', {}, 'Phone number ID, from Meta', id), make('label', {}, 'Access token, from Meta. It is kept on the server and never shown again.', token),
+          make('div', { className: 'acts' }, button('Connect', () => link({ to: number.value, number: id.value, token: token.value }, 'Connected. Send a test now.'), true)))].filter(Boolean));
+  };
 
   const act = (l, what, done) => async () => { await change('POST', `leads/${l.id}/${what}`); if (done) say(done); };
   function card(l) {
-    const can = l.email && ['New', 'Said yes'].includes(l.stage);
+    const can = canWrite(l) && !l.queue;
     const tick = can && make('input', { type: 'checkbox', checked: chosen.has(l.id), 'aria-label': `Email ${l.name || l.email}`, onchange: (e) => { if (e.target.checked) chosen.add(l.id); else chosen.delete(l.id); drawBar(); } });
     const tel = l.phone && make('a', { href: `tel:${l.phone.replace(/[^\d+]/g, '')}`, textContent: l.phone });
     const web = /^https?:\/\//i.test(l.site) && make('a', { href: l.site, target: '_blank', rel: 'noopener noreferrer', textContent: 'Website' });
     return pane('item', make('label', { className: 'task' }, tick, make('b', { textContent: l.name || l.email || 'No name' })), l.place && text('p', l.place), l.email && text('p', l.email), tel && make('p', {}, tel), web && make('p', {}, web), !l.email && text('p', 'No email found. Phone only.'),
+      l.queue && text('p', 'Waiting to be sent', 'ok'), l.error && text('p', `Not sent. ${l.error}`, 'warn'),
       l.reply && make('div', { className: 'letter', textContent: l.reply }), l.reply && answerIn(l.reply) === 'yes' && l.stage === 'Replied' && text('p', 'This looks like a yes. Read it, then confirm.'),
       l.stage === 'Asked' && text('p', `Asked on ${l.asked.slice(0, 10)}`), l.yes && text('p', `Said yes on ${l.yes}${l.last ? `, last email ${l.last.slice(0, 10)}` : ''}`),
       make('div', { className: 'acts' },
+        can && button('Write email', () => write([l])), l.queue && button('Do not send', act(l, 'unqueue', 'It will not be sent.')),
         ['Asked', 'Replied'].includes(l.stage) && button('Said yes', act(l, 'yes', 'You may now send follow-ups to this lead.'), l.stage === 'Replied'),
         ['Asked', 'Replied', 'Said yes'].includes(l.stage) && button('Said no', act(l, 'no', 'We will not write to this address again.')),
         ['Replied', 'Said yes'].includes(l.stage) && button('Make a client enquiry', act(l, 'client', 'Added to the enquiries on the WhatsApp CRM tab.')),
         l.stage === 'New' && button('Remove', async () => { chosen.delete(l.id); await change('DELETE', `leads/${l.id}`); })));
   }
+  const tiles = make('div', { className: 'stats' });
   function drawBar() {
-    const n = [...chosen].filter((id) => s().leads.some((l) => l.id === id)).length, sentToday = s().leads.filter((l) => [l.asked, l.last].some((d) => d?.startsWith(s().today))).length;
-    const ready = waiting().filter((l) => l.email).slice(0, 10);
-    bar.replaceChildren(make('div', { className: 'bar' }, make('h2', { textContent: '3. Choose and send' }), text('p', `${sentToday} of ${DAILY} emails used today`, 'hint'),
+    const all = s().leads, picked = all.filter((l) => chosen.has(l.id) && canWrite(l) && !l.queue), count = (f) => all.filter(f).length;
+    const sent = count((l) => [l.asked, l.last].some((d) => d?.startsWith(s().today))), ready = waiting().filter((l) => l.email && !l.queue && textFor(l) === 'ask').slice(0, 10);
+    tiles.replaceChildren(...[[`${sent} of ${DAILY}`, 'emails sent today'], [count((l) => l.queue), 'waiting to be sent'], [count((l) => l.stage === 'Replied'), 'replies for you to read'], [count((l) => l.stage === 'Said yes'), 'said yes']].map(([n, t]) => pane('tile', make('b', { textContent: n }), text('span', t))));
+    bar.replaceChildren(make('div', { className: 'bar' }, make('h2', { textContent: 'Pipeline' }), text('p', busy || 'Tick the firms, press Write and send, check the email, send.', 'hint'),
       busy ? button('Stop', () => { stop = true; }) : button('Tick the next 10', () => { ready.forEach((l) => chosen.add(l.id)); paint(); }),
-      button(`Send to ${n} chosen`, job(send), true)));
+      button(picked.length ? `Write and send (${picked.length})` : 'Write and send', () => write(picked), true)));
   }
   paint = () => {
     status.textContent = busy;
@@ -137,8 +173,9 @@ export function hunter({ make, pane, button, head, say, call, change: save, get,
   };
   const search = make('input', { type: 'search', placeholder: 'Search a name, city or country', 'aria-label': 'Search leads', value: where, oninput: (e) => { where = e.target.value; paint(); } });
   paint();
-  // The first visit of the day brings in the day's firms and any replies.
-  if (!busy) job(async () => { const r = await firms(0); if (r.added) say(`${r.added} new law firms were added today.`); const p = await people(); if (p.heard) say(`${p.heard} lead${p.heard === 1 ? '' : 's'} replied.`); })().catch((e) => say(e.message));
-  return [head('BBM Leads Hunter', 'Find law firms, ask permission once, and follow up with those who say yes.', make('a', { href: '/presentation/leads.html', target: '_blank', rel: 'noopener', textContent: 'Watch how it works' }), search), make('div', { className: 'grid' }, daily, find, message), pane('sender', bar), board,
-    make('p', { className: 'note', textContent: `The law (POPIA) allows one email to ask permission. Marketing goes only to those who say yes. ${s().never.length} address${s().never.length === 1 ? '' : 'es'} said no and will never be emailed from here. Business details: Overture Maps Foundation and OpenStreetMap contributors.` })];
+  drawAgents(); if (agents) drawReport(); else report.append(make('h2', { textContent: 'Daily report' }), text('p', 'Counting\u2026', 'hint'));
+  // Opening the page lets the agents work at once, and brings in the day's firms from the rest of Africa.
+  if (!busy) job(async () => { await work(); const r = await firms(0); if (r.added) say(`${r.added} new law firms were added today.`); })().catch((e) => say(e.message));
+  return [head('BBM Leads Hunter', 'Your pipeline of law firms: ask permission once, and follow up with those who say yes.', make('a', { href: '/presentation/leads.html', target: '_blank', rel: 'noopener', textContent: 'Watch how it works' }), search), tiles, pane('sender', bar), board, make('div', { className: 'grid' }, team, report, daily, find),
+    make('p', { className: 'note', textContent: `The law (POPIA) allows one email to ask permission. Marketing goes only to those who say yes. ${s().never.length} address${s().never.length === 1 ? '' : 'es'} said no and will never be emailed from here. The Consumer Protection Act also asks direct marketers to register with the National Opt-Out Registry. Business details: Overture Maps Foundation and OpenStreetMap contributors.` })];
 }

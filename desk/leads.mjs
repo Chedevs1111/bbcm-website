@@ -1,7 +1,7 @@
 /**
  * BBM Leads Hunter: what a lead is, and what may happen to it.
  * The law (POPIA, section 69) allows one email to ask permission. Marketing goes only to someone who said yes.
- * leads.php checks the same rules again before anything is sent.
+ * pipeline.php checks the same rules again before anything is sent.
  */
 export const STAGES = ['New', 'Asked', 'Replied', 'Said yes', 'Client'];
 export const DAILY = 30;
@@ -14,11 +14,16 @@ const trim = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 export const TEXTS = {
   ask: ['First email to a business', 'May we email you about mediation?', 'Good day {name},\n\nWe are BBM Legal, a legal consultancy that mediates divorce and family matters. We are not a law firm. We help parties settle disputes without a trial, and we allocate matters to attorneys.\n\nMay we send you information about our services by email?\n\nPlease reply YES or NO.\n\nKind regards\nBBM Legal'],
   wrote: ['First email to someone who wrote to us', 'Would you like to hear from us?', 'Good day {name},\n\nThank you for writing to BBM Legal before. We would like to know whether we can still help.\n\nMay we contact you by email about our services?\n\nPlease reply YES or NO.\n\nKind regards\nBBM Legal'],
-  yes: ['Follow-up to someone who said yes', 'How BBM Legal can help', 'Good day {name},\n\nThank you for agreeing to hear from us.\n\nBBM Legal arranges mediation for attorneys and their clients, by video or phone. Would a short call suit you this week? Reply with a day and time, or book at https://bbm.africa/booking.html\n\nKind regards\nBBM Legal'],
+  yes: ['Follow-up 1, after a yes', 'How BBM Legal can help', 'Good day {name},\n\nThank you for agreeing to hear from us.\n\nBBM Legal arranges mediation for attorneys and their clients, by video or phone. Would a short call suit you this week? Reply with a day and time, or book at https://bbm.africa/booking.html\n\nKind regards\nBBM Legal'],
+  yes2: ['Follow-up 2, four days later', 'A matter that could be settled', 'Good day {name},\n\nDo you have a divorce or family matter in {town} that is stuck? We arrange mediation by video or phone, so that both sides can talk before more is spent on court.\n\nReply with a day and time for a short call, or book at https://bbm.africa/booking.html\n\nKind regards\nBBM Legal'],
+  yes3: ['Follow-up 3, a week later', 'Shall we stay in touch?', 'Good day {name},\n\nThis is our last message for now. If a matter needs mediation later, reply to this email or WhatsApp 083 762 7112 and we will arrange it.\n\nKind regards\nBBM Legal'],
 };
-export const textFor = (lead) => lead.stage === 'Said yes' ? 'yes' : lead.about === 'Wrote to us' ? 'wrote' : 'ask';
+export const textFor = (lead) => lead.stage === 'Said yes' ? ['yes', 'yes2', 'yes3'][Math.min(lead.step ?? 0, 2)] : lead.about === 'Wrote to us' ? 'wrote' : 'ask';
 export const wording = (st, key) => ({ subject: st.leadTexts[key]?.subject || TEXTS[key][1], text: st.leadTexts[key]?.text || TEXTS[key][2] });
-export const fill = (text, lead) => text.replaceAll('{name}', lead.name || 'Sir or Madam');
+export const fill = (text, lead) => text.replaceAll('{name}', lead.name || 'Sir or Madam').replaceAll('{town}', (lead.place || '').split(',')[0].trim() || 'your area');
+/** Automatic emails need a list that was checked against the National Opt-Out Registry in the last 30 days. */
+export const registryFresh = (date, today) => /^\d{4}-\d\d-\d\d$/.test(date) && date <= today && Date.parse(today) - Date.parse(date) <= 30 * 864e5;
+export const canWrite = (l) => Boolean(l.email) && ['New', 'Said yes'].includes(l.stage);
 /** The end of each email. The server adds it, so it cannot be left out; this copy is only for the preview. */
 export const ending = (lead) => `\n\n--\nBBM Legal, 083 762 7112, enquiries@bbm.africa\n${lead.stage === 'Said yes' ? `You said yes to our emails on ${lead.yes}. Reply STOP and we will not write again.` : `Where we found your address: ${lead.found}. We write once to ask. Reply NO, or do not reply, and you will get no marketing from us.`}`;
 
@@ -44,7 +49,7 @@ const same = (a, b) => (a.email && a.email === b.email) || (a.phone && number(a.
 export function handleLeads(st, method, id, action, body, now, log, addEnquiry) {
   const lead = id && (st.leads.find((l) => l.id === id) ?? (() => { throw new Error('That lead is no longer here'); })());
   const clean = (b) => { const d = Object.fromEntries(Object.entries(SIZE).filter(([k]) => k in b).map(([k, n]) => [k, trim(b[k], n)])); if (d.email) { d.email = d.email.toLowerCase(); if (d.email.replace(EMAIL, '') !== '') throw new Error('That is not an email address'); } return d; };
-  const forget = (l) => { if (l.email && !st.never.includes(l.email)) st.never.push(l.email); Object.assign(l, { stage: 'Said no', phone: '', site: '', note: '', reply: '' }); };
+  const forget = (l) => { if (l.email && !st.never.includes(l.email)) st.never.push(l.email); Object.assign(l, { stage: 'Said no', phone: '', site: '', note: '', reply: '', queue: null, no: now.day }); };
 
   if (method === 'POST' && !id) {
     let added = 0, known = 0;
@@ -71,18 +76,15 @@ export function handleLeads(st, method, id, action, body, now, log, addEnquiry) 
     Object.assign(lead, d); return {};
   }
   if (method === 'DELETE') { st.leads = st.leads.filter((l) => l !== lead); return {}; }
-  if (method === 'POST' && action === 'sent') {
-    const at = /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(body.at ?? '') ? body.at : now.at;
-    if (lead.stage === 'New') { lead.stage = 'Asked'; lead.asked = at; log(st, now, 'Leads Hunter', 'Asked a lead for permission'); } else lead.last = at;
-    return {};
+  // A member approved these words. The Sender agent on the server sends them, one at a time in office hours. An email to a single firm goes before a batch.
+  if (method === 'POST' && action === 'queue') {
+    const subject = trim(body.subject, 150), text = String(body.text ?? '').trim().slice(0, 4000);
+    if (!canWrite(lead) || st.never.includes(lead.email)) throw new Error('We may only write once to ask, and again after a yes');
+    if (!subject || !text) throw new Error('Write the subject and the message first');
+    if (lead.stage === 'New' && !lead.found) throw new Error('Say where this address came from first');
+    Object.assign(lead, { queue: { subject, text, at: `${body.first ? '0' : now.at} ${String(st.leads.indexOf(lead)).padStart(4, '0')}` }, error: '' }); return {};
   }
-  if (method === 'POST' && action === 'reply') {
-    if (!['Asked', 'Said yes'].includes(lead.stage) || lead.heard === body.at) return {};
-    lead.heard = body.at;
-    if (answerIn(body.text ?? '') === 'no') { forget(lead); return { no: true }; }
-    lead.reply = trim(body.text, 300); if (lead.stage === 'Asked') lead.stage = 'Replied';
-    return {};
-  }
+  if (method === 'POST' && action === 'unqueue') { lead.queue = null; return {}; }
   if (method === 'POST' && action === 'yes') {
     if (!lead.asked) throw new Error('Ask this lead first');
     Object.assign(lead, { stage: 'Said yes', yes: now.day }); log(st, now, 'Leads Hunter', `${lead.name || lead.email} said yes`); return {};

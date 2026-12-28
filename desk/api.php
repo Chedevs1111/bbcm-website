@@ -2,6 +2,7 @@
 // Answers the desk's screens. Everything except `request`, `login` and `widget` needs a signed-in member.
 require __DIR__ . '/lib.php';
 require __DIR__ . '/leads.php';
+require __DIR__ . '/pipeline.php';
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -119,7 +120,13 @@ try {
         if (!allowed('hunt site', 300, 3600)) throw new Problem('300 websites were read this hour. Please wait a little.', 429);
         answer(read_site((string) (body()['url'] ?? '')));
     }
-    if ($do === 'hunt-send' && $post) { hunt_send(body()); answer(['ok' => true, 'at' => gmdate('Y-m-d H:i', time() + 7200)]); }
+    if ($do === 'agents' && $post) run_agents(false);
+    if ($do === 'agents') answer(agents_status());
+    if ($do === 'whatsapp' && $post) {
+        if (!allowed('whatsapp', 20, 3600)) throw new Problem('Too many tries. Please wait an hour.', 429);
+        whatsapp_set(body());
+        answer(agents_status());
+    }
     throw new Problem('Not found.', 404);
 } catch (Problem $e) {
     http_response_code($e->getCode() ?: 400);

@@ -7,7 +7,7 @@ import { STATUSES, canUse, conflicts, doubleBooked, readEnquiry, slotText, toCsv
 import { DOCUMENTS, FIELDS, applies, blocksOf, fieldsOf, filled, makeDocument, missing } from './documents.mjs';
 import { SECTIONS, checks, divorceSet, rowsOf } from './divorce.mjs';
 import { makePdf } from './pdf.mjs';
-import { hunter } from './hunter.js';
+import { hunter, repaint } from './hunter.js';
 
 const $ = (id) => document.getElementById(id);
 const BOOKED = 'Consultation booked';
@@ -323,7 +323,7 @@ function settings() {
 
 // ---- BBM Leads Hunter ----
 /** A long job goes on while another tab is open, so it must not redraw that tab. The hunter paints its own parts. */
-const leads = () => hunter({ make, pane, button, head, say, call: store.call, get: () => s, go: () => { if (tab === 'leads') draw(); },
+const leads = () => hunter({ make, pane, button, head, say, call: store.call, get: () => s, go: () => { if (tab === 'leads') draw(); }, reload: async () => { s = await store.load(); badges(); },
   change: async (method, path, body) => { const r = await store.change(method, path, body); s = store.seen(); return r; } });
 
 // ---- Screens ----
@@ -361,6 +361,7 @@ setInterval(async () => {
   if (s.arrived) say(s.arrived === 1 ? 'A new request came in from the website.' : `${s.arrived} new requests came in from the website.`);
   const typing = [...view.querySelectorAll('textarea,input:not([type=search])')].some((i) => i.value !== i.defaultValue) || view.contains(document.activeElement);
   if (tab === 'whatsapp' && s.version !== before && !typing) draw();
+  if (tab === 'leads' && s.version !== before) repaint();
 }, 60e3);
 
 // The copy of the website on GitHub has no server, so the desk only works on the firm's own address.
