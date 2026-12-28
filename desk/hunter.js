@@ -1,9 +1,10 @@
 // The BBM Leads Hunter screen: find, choose, send, follow up. Nothing is emailed until a member presses Send.
 import { DAILY, STAGES, answerIn, ending, fill, readText, textFor, wording, TEXTS } from './leads.mjs';
+import { fullDay, leadsBook, phone } from './excel.mjs';
 
 const GAP = 20e3; // one email every 20 seconds, so that mail servers do not take it for spam
 const chosen = new Set(), drafts = {};
-let key = 'ask', pasted = '', source = '', where = '', busy = '', stop = false, shown = {}, paint = () => {};
+let forty = null, wanted = '', key = 'ask', pasted = '', source = '', where = '', busy = '', stop = false, shown = {}, paint = () => {};
 addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 
 export function hunter({ make, pane, button, head, say, call, change: save, get, go }) {
@@ -54,6 +55,22 @@ export function hunter({ make, pane, button, head, say, call, change: save, get,
         for (const [i, w] of sites.entries()) { if (stop) break; tell(`Reading website ${i + 1} of ${sites.length}\u2026`); try { const r = await call({ do: 'hunt-site' }, { url: w.site }); if (r.email || r.phone) leads.push({ ...w, ...r, name: w.name || r.name, phone: r.phone || w.phone }); else failed++; } catch { failed++; } }
         const r = await add(leads); pasted = ''; result(r, failed ? ` ${failed} website${failed === 1 ? '' : 's'} showed no contact details.` : ''); go();
       })))), status);
+
+  // The day's 40 South African firms. The server picks them; the Excel file is made here.
+  const daily = pane('full forty');
+  const drawDaily = () => {
+    const { day, days, rows, left } = forty, choose = make('select', { 'aria-label': 'Day' }, ...days.map((d) => make('option', { value: d, textContent: fullDay(d) })));
+    choose.value = day; choose.onchange = () => { wanted = choose.value; loadDaily().catch((e) => say(e.message)); };
+    daily.replaceChildren(make('div', { className: 'bar' }, make('h2', { textContent: `${rows.length} attorney leads` }), choose,
+      button('Download Excel file', () => { const f = leadsBook(rows, day), a = make('a', { download: f.name, href: URL.createObjectURL(new Blob([f.bytes], { type: f.type })) }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); say(`${rows.length} leads saved as ${f.name}`); }, true)),
+      text('p', `40 South African law firms for every weekday, each with an email and a WhatsApp or cell number. No firm comes twice. ${left.toLocaleString('en-ZA')} more are waiting.`, 'hint'),
+      make('div', { className: 'rows', tabIndex: 0, role: 'region', 'aria-label': 'Leads of the day' }, make('table', {}, make('thead', {}, make('tr', {}, ...['Law firm', 'Town', 'Email', 'WhatsApp or cell'].map((t) => make('th', { textContent: t, scope: 'col' })))),
+        make('tbody', {}, ...rows.map((r) => make('tr', {}, text('td', r.firm), text('td', [r.town, r.province].filter(Boolean).join(', ')), text('td', r.email),
+          make('td', {}, make('a', { href: `https://wa.me/27${r.number}`, target: '_blank', rel: 'noopener noreferrer', textContent: phone(r.number) }), make('small', { textContent: r.sure ? 'WhatsApp shown on their website' : 'Cell number, try WhatsApp' }))))))));
+  };
+  const loadDaily = async () => { forty = await call({ do: 'hunt-forty' }, { day: wanted }); drawDaily(); };
+  if (forty) drawDaily(); else daily.append(make('h2', { textContent: 'Attorney leads' }), text('p', 'Getting today\u2019s 40\u2026', 'hint'));
+  loadDaily().catch((e) => { if (!forty) daily.replaceChildren(make('h2', { textContent: 'Attorney leads' }), text('p', e.message, 'warn')); });
 
   const sample = () => s().leads.find((l) => ['New', 'Said yes'].includes(l.stage) && textFor(l) === key) ?? { name: 'Example Attorneys', found: 'your website', stage: key === 'yes' ? 'Said yes' : 'New', yes: s().today };
   const draft = () => drafts[key] ?? wording(s(), key);
@@ -122,6 +139,6 @@ export function hunter({ make, pane, button, head, say, call, change: save, get,
   paint();
   // The first visit of the day brings in the day's firms and any replies.
   if (!busy) job(async () => { const r = await firms(0); if (r.added) say(`${r.added} new law firms were added today.`); const p = await people(); if (p.heard) say(`${p.heard} lead${p.heard === 1 ? '' : 's'} replied.`); })().catch((e) => say(e.message));
-  return [head('BBM Leads Hunter', 'Find law firms, ask permission once, and follow up with those who say yes.', make('a', { href: '/presentation/leads.html', target: '_blank', rel: 'noopener', textContent: 'Watch how it works' }), search), make('div', { className: 'grid' }, find, message), pane('sender', bar), board,
+  return [head('BBM Leads Hunter', 'Find law firms, ask permission once, and follow up with those who say yes.', make('a', { href: '/presentation/leads.html', target: '_blank', rel: 'noopener', textContent: 'Watch how it works' }), search), make('div', { className: 'grid' }, daily, find, message), pane('sender', bar), board,
     make('p', { className: 'note', textContent: `The law (POPIA) allows one email to ask permission. Marketing goes only to those who say yes. ${s().never.length} address${s().never.length === 1 ? '' : 'es'} said no and will never be emailed from here. Business details: Overture Maps Foundation and OpenStreetMap contributors.` })];
 }

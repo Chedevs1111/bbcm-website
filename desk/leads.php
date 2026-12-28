@@ -5,6 +5,7 @@
 
 const HUNT_DAILY = 30;
 const HUNT_EACH = 10; // new law firms a day
+const HUNT_FORTY = 40; // South African firms for each weekday, for the Excel file
 const HUNT_PHONE = '/\+(?!27)[1-9](?:[\s().-]{0,2}\d){7,13}(?!\d)|(?<![\d+])(?:\+?27[\s-]?(?:\(0\)[\s-]?)?|\(?0)\d{2}\)?[\s-]?\d{3}[\s-]?\d{4}(?!\d)/';
 const HUNT_EMAIL = '/[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/i';
 
@@ -73,8 +74,11 @@ function hunt_today(bool $more, bool $took): array {
         if ($more) $h['owed'] += HUNT_EACH;
         if ($h['owed'] > 0 && !allowed('hunt more', 40, 3600)) throw new Problem('That is enough for this hour. Please wait a little.', 429);
         $end = time() + 25;
+        $forty = [];
+        foreach (is_file(DATA . '/forty-given.json') ? (json_decode((string) file_get_contents(DATA . '/forty-given.json'), true) ?: []) : [] as $rows) $forty += array_flip(array_column($rows, 'email'));
         while (count($h['batch']) < min(HUNT_EACH, $h['owed']) && $h['at'] < count($pool) && time() < $end) {
             $f = $pool[$h['at']++];
+            if (isset($forty[strtolower($f['email'] ?? '')])) continue; // already in a day's Excel file
             $lead = ['name' => $f['name'], 'email' => $f['email'] ?? '', 'phone' => $f['phone'] ?? '', 'site' => $f['site'] ?? '', 'place' => $f['place'], 'about' => 'Law firm', 'found' => 'the public business listing of ' . $f['src']];
             if ($lead['email'] === '') {
                 try { $r = read_site($lead['site']); } catch (Problem $e) { continue; }
@@ -88,6 +92,35 @@ function hunt_today(bool $more, bool $took): array {
         $h = $read();
     }
     return ['leads' => $h['batch'], 'left' => count($pool) - $h['at'], 'owed' => $h['owed']];
+}
+/**
+ * The 40 South African firms of a weekday, each with an email and a WhatsApp or cell number. They come from forty.json, which is already spread over the provinces.
+ * The first look on a weekday fixes that day's 40 in forty-given.json; a weekend shows Friday's. A firm is given once, ever, and never one the desk already knows.
+ */
+function hunt_forty(string $want): array {
+    return locked(function () use ($want) {
+        $read = function (string $name) { return is_file(DATA . "/$name") ? (json_decode((string) file_get_contents(DATA . "/$name"), true) ?: []) : []; };
+        $list = $read('forty.json');
+        if (!$list) throw new Problem('The list of South African firms is not on the server.', 500);
+        $given = $read('forty-given.json');
+        $now = time() + 7200;
+        $today = gmdate('Y-m-d', $now - max(0, (int) gmdate('N', $now) - 5) * 86400);
+        $number = function ($p) { return substr((string) preg_replace('/\D/', '', (string) $p), -9); };
+        $known = [];
+        foreach ($given as $rows) foreach ($rows as $r) $known[$r['email']] = $known[$r['number']] = true;
+        $st = json_decode(read_state()[1], true) ?: [];
+        foreach (array_merge($st['leads'] ?? [], $st['enquiries'] ?? []) as $l) $known[strtolower((string) ($l['email'] ?? ''))] = $known[$number($l['phone'] ?? '')] = true;
+        foreach ($st['never'] ?? [] as $e) $known[$e] = true;
+        $asked = $read('asked.json');
+        $free = array_values(array_filter($list, function ($r) use ($known, $asked) { return !isset($known[$r['email']]) && !isset($known[$r['number']]) && !isset($asked[hash('sha256', $r['email'])]); }));
+        if (!isset($given[$today]) && $free) {
+            $given[$today] = array_splice($free, 0, HUNT_FORTY);
+            put_file(folder() . '/forty-given.json', (string) json_encode($given, JSON_UNESCAPED_UNICODE));
+        }
+        krsort($given);
+        $day = isset($given[$want]) ? $want : $today;
+        return ['day' => $day, 'days' => array_keys($given), 'rows' => $given[$day] ?? [], 'left' => count($free)];
+    });
 }
 /** The email and number a business shows on its own home page or contact page. */
 function read_site(string $url): array {

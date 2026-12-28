@@ -113,6 +113,7 @@ try {
         answer(['ok' => true, 'kept' => send_mail(body())]);
     }
     if ($do === 'hunt-today' && $post) { $d = body(); answer(hunt_today(!empty($d['more']), !empty($d['took']))); }
+    if ($do === 'hunt-forty' && $post) answer(hunt_forty((string) (body()['day'] ?? '')));
     if ($do === 'hunt-mail' && !$post) answer(['people' => mail_people()]);
     if ($do === 'hunt-site' && $post) {
         if (!allowed('hunt site', 300, 3600)) throw new Problem('300 websites were read this hour. Please wait a little.', 429);

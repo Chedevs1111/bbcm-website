@@ -256,8 +256,8 @@ export function makeDocument(ids, given, today) {
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc32 = (u8) => { let c = ~0; for (const b of u8) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; };
 
-/** A Word file is a zip. These are tiny, so they are stored without compression. */
-function zip(files) {
+/** Word and Excel files are zips. These are tiny, so they are stored without compression. */
+export function zip(files) {
   const enc = new TextEncoder(), local = [], central = [];
   let at = 0;
   const head = (sig, size, fill) => { const v = new DataView(new ArrayBuffer(size)); v.setUint32(0, sig, true); fill(v); return new Uint8Array(v.buffer); };
