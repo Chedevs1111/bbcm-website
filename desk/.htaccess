@@ -7,6 +7,9 @@ Require all denied
 <Files "pipeline.php">
 Require all denied
 </Files>
+<Files "whatsapp.php">
+Require all denied
+</Files>
 <IfModule mod_headers.c>
 Header always set X-Frame-Options "DENY"
 Header always set Referrer-Policy "no-referrer"

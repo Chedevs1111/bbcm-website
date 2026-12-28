@@ -1,13 +1,14 @@
 // The members' screens. Everything on them came from strangers' emails and forms, so it is only ever added as text, never as HTML.
 import * as store from './store.js';
 import { readMail } from './desk.mjs';
-import { AUTOMATIC, FOLLOW, QUICK, fill, suggest } from './whatsapp.mjs';
+import { AUTOMATIC, FOLLOW, LATER, QUICK, fill, suggest } from './whatsapp.mjs';
 import { MAILBOXES } from './mailboxes.mjs';
 import { STATUSES, canUse, conflicts, doubleBooked, readEnquiry, slotText, toCsv, toIcs, waNumber } from './enquiries.mjs';
 import { DOCUMENTS, FIELDS, applies, blocksOf, fieldsOf, filled, makeDocument, missing } from './documents.mjs';
 import { SECTIONS, checks, divorceSet, rowsOf } from './divorce.mjs';
 import { makePdf } from './pdf.mjs';
 import { hunter, repaint } from './hunter.js';
+import { reportPanes } from './report.js';
 
 const $ = (id) => document.getElementById(id);
 const BOOKED = 'Consultation booked';
@@ -89,6 +90,16 @@ async function toWhatsApp(phone, text, saveFirst) {
   const url = `https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(text)}`;
   if (tab) tab.location.href = url; else location.href = url;
 }
+/** Connected, the desk sends it. Otherwise WhatsApp opens with the words ready. `saved` keeps it in the history. */
+const late = (e) => store.wa.on && !store.wa.open.includes(waNumber(e.phone));
+async function deliver(e, text, saved) {
+  if (!text.trim()) throw new Error('Write the reply first.');
+  if (!store.wa.on) return toWhatsApp(e.phone, text, () => saved({ text }));
+  const r = await store.call({ do: 'wa-send' }, { to: waNumber(e.phone), name: first(e.name), text, fixed: late(e) });
+  await saved({ text: r.text, wa: r.id }); say(`Sent to ${e.name}.`);
+}
+const lateNote = (e, box) => { if (!late(e)) return null; box.value = box.defaultValue = LATER(first(e.name)); box.readOnly = true; return make('p', { className: 'hint', textContent: 'More than 24 hours passed since their last message, so WhatsApp allows only this fixed text.' }); };
+const byHand = (e, box, saved) => store.wa.on ? button('Open in WhatsApp', () => toWhatsApp(e.phone, box.value, () => saved({ text: box.value }))) : null;
 const copy = (get) => button('Copy', async () => { await navigator.clipboard.writeText(get()); say('Copied. Paste it into the WhatsApp Business app.'); });
 const chatsWaiting = () => s.chats.filter((c) => c.direction === 'in' && c.status === 'waiting');
 const followUps = () => s.enquiries.filter((e) => isDue(e) && canUse(e.safe).whatsapp && waNumber(e.phone) && (e.step ?? 0) < FOLLOW.length && !chatsWaiting().some((c) => c.person === e.id));
@@ -102,16 +113,16 @@ function whatsapp() {
   paste.onsubmit = (e) => { e.preventDefault(); act(paste.querySelector('button'), () => change('POST', 'chats', Object.fromEntries(new FormData(paste)), 'The reply is ready.')); };
 
   const waitingNow = chatsWaiting().sort((a, b) => b.urgent - a.urgent).map((c) => {
-    const e = person(c.person), text = area(c.draft, `Reply to ${e.name}`), past = history(e.id, c), can = canUse(e.safe).whatsapp;
+    const e = person(c.person), text = area(c.draft, `Reply to ${e.name}`), past = history(e.id, c), can = canUse(e.safe).whatsapp, saved = (d) => change('POST', `chats/${c.id}/send`, d);
     return make('article', { className: 'pane mail' }, make('header', {}, make('h3', { textContent: e.name }), c.urgent ? make('b', { className: 'warn', textContent: 'Urgent' }) : null, make('small', { textContent: `${c.want}, ${c.at}` })),
       make('div', { className: 'letter', textContent: c.text, tabIndex: 0 }), can ? null : make('p', { className: 'warn', textContent: 'This person asked not to be sent a WhatsApp.' }),
-      make('p', { className: 'hint', textContent: c.draft ? 'Check the reply, then press send in WhatsApp.' : 'The agent has no fixed answer for this one. Please write the reply.' }), text,
-      make('div', { className: 'acts' }, can ? button('Send in WhatsApp', () => { if (!text.value.trim()) throw new Error('Write the reply first.'); return toWhatsApp(e.phone, text.value, () => change('POST', `chats/${c.id}/send`, { text: text.value })); }, true) : null, button('No reply needed', () => change('POST', `chats/${c.id}/close`, {}, 'Closed.'))),
-      past.length ? make('details', {}, make('summary', { textContent: `Earlier messages (${past.length})` }), ...past.map((m) => make('div', { className: 'letter', textContent: `${m.direction === 'in' ? e.name : 'BBM Legal'}, ${m.at}\n${m.text}` }))) : null);
+      make('p', { className: 'hint', textContent: c.draft ? 'Check the reply, then press send.' : 'The agent has no fixed answer for this one. Please write the reply.' }), can ? lateNote(e, text) : null, text,
+      make('div', { className: 'acts' }, can ? button(store.wa.on ? 'Send' : 'Send in WhatsApp', () => deliver(e, text.value, saved), true) : null, can ? byHand(e, text, saved) : null, button('No reply needed', () => change('POST', `chats/${c.id}/close`, {}, 'Closed.'))),
+      past.length ? make('details', {}, make('summary', { textContent: `Earlier messages (${past.length})` }), ...past.map((m) => make('div', { className: 'letter', textContent: `${m.direction === 'in' ? e.name : 'BBM Legal'}, ${m.at}${m.error ? `, NOT DELIVERED: ${m.error}` : ''}\n${m.text}` }))) : null);
   });
 
-  const follow = followUps().map((e) => { const step = e.step ?? 0, text = area(`Good day ${first(e.name)}, this is BBM Legal. ${FOLLOW[step][1]}`, `Follow-up to ${e.name}`);
-    return make('div', {}, make('b', { textContent: e.name }), make('small', { textContent: `Follow-up ${step + 1} of ${FOLLOW.length}, due ${e.follow}` }), text, make('div', { className: 'acts' }, button('Send follow-up', () => toWhatsApp(e.phone, text.value, () => change('POST', `follow/${e.id}`, { text: text.value })), true), button('Stop', () => change('PATCH', `enquiries/${e.id}`, { follow: '' }, 'No more follow-ups for this person.')))); });
+  const follow = followUps().map((e) => { const step = e.step ?? 0, text = area(`Good day ${first(e.name)}, this is BBM Legal. ${FOLLOW[step][1]}`, `Follow-up to ${e.name}`), saved = (d) => change('POST', `follow/${e.id}`, d);
+    return make('div', {}, make('b', { textContent: e.name }), make('small', { textContent: `Follow-up ${step + 1} of ${FOLLOW.length}, due ${e.follow}` }), lateNote(e, text), text, make('div', { className: 'acts' }, button('Send follow-up', () => deliver(e, text.value, saved), true), byHand(e, text, saved), button('Stop', () => change('PATCH', `enquiries/${e.id}`, { follow: '' }, 'No more follow-ups for this person.')))); });
 
   const wanting = unallocated().map((e) => {
     const best = e.other ? suggest(e, s.attorneys, s.enquiries) : [], pick = make('select', { 'aria-label': `Attorney for ${e.name}` }, ...best.map(({ attorney: a, why, load: n }) => make('option', { value: a.id, textContent: `${a.name} (${why.length ? `fits ${why.join(' and ')}` : 'available'}, ${n} open)` })));
@@ -133,16 +144,24 @@ function whatsapp() {
     const box = area(s.texts[key] || text, name);
     return make('div', {}, make('b', { textContent: name }), box, make('div', { className: 'acts' }, copy(() => fill(box.value, s.open)), button('Save wording', () => change('POST', 'texts', { key, text: box.value }, 'Saved.'))));
   });
+  const failed = s.chats.filter((c) => c.status === 'failed').map((c) => make('div', {}, make('b', { textContent: person(c.person)?.name ?? 'Someone' }), make('small', { textContent: `${c.at}. ${c.error}` }), make('div', { className: 'acts' }, button('Seen', () => change('POST', `failed/${c.id}`)))));
+  const panes = reportPanes({ make, pane, button, say, call: store.call }), draws = async () => panes.draw(await store.call({ do: 'agents', quiet: 1 }));
+  draws().catch((e) => { if (e.status !== 401) say(e.message); });
+  const agent = (key, name, what) => { const i = make('input', { type: 'checkbox', checked: s.pipeline[key], onchange: () => act(i, () => change('POST', 'pipeline', { key, value: i.checked })) }); return make('label', { className: 'switch' }, make('span', {}, name, make('small', { textContent: what })), i); };
+  const always = (name, what) => make('div', { className: 'switch' }, make('span', {}, name, make('small', { textContent: what })), make('span', { className: 'ok', textContent: 'Always on' }));
+  const agents = pane('team', make('h2', { textContent: 'WhatsApp agents' }), always('Reader', 'Reads each message, marks danger as urgent and prepares the reply'), always('Follow-up planner', 'Reminds you after 2, 3 and 5 days, then stops'),
+    agent('greet', 'Receptionist', store.wa.on ? 'Answers a first message at once with your greeting, day and night' : 'Answers a first message at once with your greeting. It starts once WhatsApp is connected'), agent('report', 'Reporter', 'Reports what was sent and received, each weekday at 18:00'));
   const stat = (n, text) => make('div', { className: 'pane tile' }, make('b', { textContent: n }), make('span', { textContent: text }));
-  return [head('WhatsApp CRM', 'Everyone who wrote or booked, the replies to send from 083 762 7112, and the follow-ups.', button('Open WhatsApp Web', () => { open('https://web.whatsapp.com', '_blank', 'noopener'); })),
+  return [head('WhatsApp CRM', 'Everyone who wrote or booked, the replies to send, the follow-ups and the daily report.', button('WhatsApp many firms', () => go('leads')), button('Open WhatsApp Web', () => { open('https://web.whatsapp.com', '_blank', 'noopener'); })),
     make('div', { className: 'stats' }, stat(waitingNow.length, 'waiting for a reply'), stat(follow.length, 'follow-ups due'), stat(wanting.length, 'need an attorney'), stat(s.chats.filter((c) => c.direction === 'out' && c.at.startsWith(s.today)).length, 'sent today')),
+    failed.length ? pane('', make('h2', { className: 'warn', textContent: 'Not delivered' }), list(failed, '')) : null,
     ...waitingNow,
-    make('div', { className: 'grid' }, paste, pane('b', make('h2', { textContent: 'Follow-ups due' }), list(follow, 'Nobody is due today.')),
+    make('div', { className: 'grid' }, agents, panes.report, panes.link, paste, pane('b', make('h2', { textContent: 'Follow-ups due' }), list(follow, 'Nobody is due today.')),
       people(),
       pane('full', make('h2', { textContent: 'Allocate an attorney' }), list(wanting, 'No matter is waiting for an attorney.')),
       pane('full', make('h2', { textContent: 'Attorneys' }), list(team, 'No attorneys yet.'), make('details', {}, make('summary', { textContent: 'Add an attorney' }), form)),
       pane('full', make('h2', { textContent: 'Automatic replies' }), make('p', { className: 'hint', textContent: 'WhatsApp sends the first two by itself once they are in the free WhatsApp Business app. There, open Business tools, then Greeting message, Away message or Quick replies, and paste the text. A quick reply appears when you type its shortcut. The website assistant already answers by itself.' }), make('details', {}, make('summary', { textContent: 'Show and change the wording' }), list(texts, '')))),
-  ];
+  ].filter(Boolean);
 }
 
 // ---- Email CRM ----
@@ -323,7 +342,7 @@ function settings() {
 
 // ---- BBM Leads Hunter ----
 /** A long job goes on while another tab is open, so it must not redraw that tab. The hunter paints its own parts. */
-const leads = () => hunter({ make, pane, button, head, say, call: store.call, get: () => s, go: () => { if (tab === 'leads') draw(); }, reload: async () => { s = await store.load(); badges(); },
+const leads = () => hunter({ make, pane, button, head, say, toWhatsApp, call: store.call, get: () => s, go: () => { if (tab === 'leads') draw(); }, reload: async () => { s = await store.load(); badges(); },
   change: async (method, path, body) => { const r = await store.change(method, path, body); s = store.seen(); return r; } });
 
 // ---- Screens ----

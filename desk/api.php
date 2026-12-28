@@ -1,5 +1,5 @@
 <?php
-// Answers the desk's screens. Everything except `request`, `login` and `widget` needs a signed-in member.
+// Answers the desk's screens. Everything except `request`, `hook`, `login` and `widget` needs a signed-in member.
 require __DIR__ . '/lib.php';
 require __DIR__ . '/leads.php';
 require __DIR__ . '/pipeline.php';
@@ -24,6 +24,12 @@ try {
         if (!allowed("request $ip", 10, 3600)) throw new Problem('Too many requests.', 429);
         take_request((string) file_get_contents('php://input', false, null, 0, 4100), (string) ($_GET['via'] ?? ''));
         http_response_code(204);
+        exit;
+    }
+    if ($do === 'hook') { // Meta delivers WhatsApps here; each delivery is signed with our app secret
+        header('Content-Type: text/plain');
+        if ($post) wa_receive((string) file_get_contents('php://input', false, null, 0, 3000000), (string) ($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? ''));
+        else echo wa_verify($_GET);
         exit;
     }
     if ($do === 'widget' && !$post) { // a phone's widget: its own key, and only this summary
@@ -71,7 +77,7 @@ try {
     $folder = (string) ($_GET['folder'] ?? 'inbox');
     $id = (string) ($_GET['id'] ?? '');
 
-    if ($do === 'state' && !$post) { [$v, $state] = read_state(); answer(['version' => $v, 'state' => $state, 'arrivals' => arrivals(), 'unread' => unread()]); }
+    if ($do === 'state' && !$post) { [$v, $state] = read_state(); answer(['version' => $v, 'state' => $state, 'arrivals' => arrivals(), 'unread' => unread(), 'wa' => wa_status()]); }
     if ($do === 'state') { $d = body(); answer(['version' => save_state((int) ($d['version'] ?? -1), (string) ($d['state'] ?? ''), (array) ($d['took'] ?? []))]); }
     if ($do === 'mail' && !$post) answer(['mail' => list_mail($box, $folder), 'unread' => unread()]);
     if ($do === 'open' && !$post) {
@@ -124,9 +130,14 @@ try {
     if ($do === 'agents') answer(agents_status());
     if ($do === 'whatsapp' && $post) {
         if (!allowed('whatsapp', 20, 3600)) throw new Problem('Too many tries. Please wait an hour.', 429);
-        whatsapp_set(body());
-        answer(agents_status());
+        $d = body(); whatsapp_set($d);
+        answer(agents_status() + (empty($d['approved']) ? [] : ['approved' => (object) wa_approved()]));
     }
+    if ($do === 'wa-send' && $post) {
+        if (!allowed('wa send', 200, 3600)) throw new Problem('200 WhatsApps were sent this hour. Please wait a little.', 429);
+        answer(wa_send(body()));
+    }
+    if ($do === 'wa-hand' && $post) { wa_hand((string) (body()['id'] ?? '')); answer(['ok' => true]); }
     throw new Problem('Not found.', 404);
 } catch (Problem $e) {
     http_response_code($e->getCode() ?: 400);

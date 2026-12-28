@@ -3,7 +3,7 @@
 import { blank, handle, receive } from './desk.mjs';
 
 let st, version;
-export let unread = {};
+export let unread = {}, wa = { on: false, open: [] };
 export const session = { ended: () => {} };
 
 export async function call(query, body) {
@@ -24,7 +24,7 @@ export async function load(quiet) {
     for (const a of d.arrivals) receive(next, a);
     try {
       version = d.arrivals.length ? (await call({ do: 'state' }, { version: d.version, state: JSON.stringify(next), took: d.arrivals.map((a) => a.id) })).version : d.version;
-      st = next; unread = d.unread;
+      st = next; unread = d.unread; wa = d.wa;
       return Object.assign(handle(st, 'GET', 'state'), { arrived: d.arrivals.length, version });
     } catch (e) { if (e.status !== 409 || i === 4) throw e; }
   }

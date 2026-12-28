@@ -6,7 +6,7 @@ import { addDays, clock, list, openSlots, REPLIES, understand } from './agent.mj
 import { boxOf } from './mailboxes.mjs';
 import { DOCUMENTS, FIELDS as DETAILS } from './documents.mjs';
 import { STATUSES, conflicts, readEnquiry, slotText, waNumber } from './enquiries.mjs';
-import { AUTOMATIC, FOLLOW, QUICK, barred, readWhatsApp } from './whatsapp.mjs';
+import { AUTOMATIC, FOLLOW, QUICK, SAFETY, barred, readWhatsApp } from './whatsapp.mjs';
 import { TEXTS as LEAD_TEXTS, handleLeads, registryFresh, wording } from './leads.mjs';
 
 const BOOKED = 'Consultation booked';
@@ -18,7 +18,7 @@ const trim = (v, n) => String(v ?? '').trim().slice(0, n);
 
 export const blank = () => ({
   enquiries: [], log: [], chats: [], attorneys: [], texts: {}, offers: {}, matters: [], leads: [], leadTexts: {}, never: [],
-  pipeline: { add: true, ask: false, follow: false, report: true, registry: '' }, // the same as in pipeline.php
+  pipeline: { add: true, ask: false, follow: false, report: true, greet: false, registry: '' }, // the same as in pipeline.php
   settings: { times: '09:00, 11:00, 14:00', closed: '2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-28, 2026-12-29, 2026-12-30, 2026-12-31' },
 });
 
@@ -77,7 +77,14 @@ export function readMail(st, mail, ms = Date.now()) {
 
 /** A request the website form saved: { at, via, text }. Whatever is in it, the person is never lost. */
 export function receive(st, a) {
-  const now = clock(a.at * 1000), web = readEnquiry(a.text);
+  const now = clock(a.at * 1000);
+  if (a.via === 'cloud') { // whatsapp.php took it in, and may have answered with the greeting
+    const [, name, phone, auto, text] = a.text.match(/^Name: (.*)\nWhatsApp: (.*)\nAuto: (.*)\n\n([\s\S]*)$/);
+    const e = readChat(st, now, { name, phone, text: text || '(an empty message)' });
+    if (auto) st.chats.unshift({ id: crypto.randomUUID(), person: e.id, at: now.at, direction: 'out', text: auto === 'safety' ? SAFETY : st.texts.greeting || AUTOMATIC.greeting[1], status: 'sent' });
+    return;
+  }
+  const web = readEnquiry(a.text);
   if (web.ref && st.enquiries.some((e) => e.ref === web.ref)) return;
   try {
     // Sent by WhatsApp, so a reply is waiting there too. An email arrives in the mailbox by itself.
@@ -104,9 +111,9 @@ function readChat(st, now, body, source = 'WhatsApp') {
 }
 
 /** Someone pressed send: keep it in the history and plan the next follow-up. */
-function sent(st, now, e, text, step) {
+function sent(st, now, e, { text, wa = '' }, step) {
   if (!trim(text, 4000)) throw new Error('Write the reply first');
-  st.chats.unshift({ id: crypto.randomUUID(), person: e.id, at: now.at, direction: 'out', text: trim(text, 4000), status: 'sent' });
+  st.chats.unshift({ id: crypto.randomUUID(), person: e.id, at: now.at, direction: 'out', text: trim(text, 4000), status: 'sent', wa: trim(wa, 200) });
   if (e.status === 'New') e.status = 'Contacted';
   e.step = step;
   if (!['Client', 'Closed', BOOKED].includes(e.status) && e.safe !== 'I will contact you') e.follow = FOLLOW[step] ? addDays(now.day, FOLLOW[step][0]) : '';
@@ -124,11 +131,12 @@ export function handle(st, method, path, body = {}, ms = Date.now()) {
   if (route === 'POST chats') {
     const c = find(st.chats), e = st.enquiries.find((x) => x.id === c.person);
     if (c.status !== 'waiting') throw new Error('This message was already dealt with');
-    if (action === 'send') sent(st, now, e, body.text, 0);
+    if (action === 'send') sent(st, now, e, body, 0);
     c.status = action === 'send' ? 'answered' : 'closed';
     return {};
   }
-  if (route === 'POST follow') { const e = find(st.enquiries), step = (e.step ?? 0) + 1; if (step > FOLLOW.length) throw new Error('All follow-ups were sent'); sent(st, now, e, body.text, step); return {}; }
+  if (route === 'POST failed') { find(st.chats).status = 'undelivered'; return {}; }
+  if (route === 'POST follow') { const e = find(st.enquiries), step = (e.step ?? 0) + 1; if (step > FOLLOW.length) throw new Error('All follow-ups were sent'); sent(st, now, e, body, step); return {}; }
   if (route === 'POST texts') { if (!(body.key in AUTOMATIC) && !(body.key in QUICK)) throw new Error('Unknown reply'); st.texts[body.key] = trim(body.text, 2000); return {}; }
   if (route === 'POST attorneys' || route === 'PATCH attorneys') {
     const d = Object.fromEntries(Object.entries(ATTORNEY).filter(([k]) => k in body).map(([k, n]) => [k, trim(body[k], n)]));
@@ -163,16 +171,17 @@ export function handle(st, method, path, body = {}, ms = Date.now()) {
   }
   if (what === 'leads') return handleLeads(st, method, id, action, body, now, log, (b) => add(st, now, b, 'lead'));
   if (route === 'POST leadtexts') { if (!(body.key in LEAD_TEXTS)) throw new Error('Unknown message'); st.leadTexts[body.key] = { subject: trim(body.subject, 150), text: trim(body.text, 4000) }; return {}; }
-  if (route === 'POST queue') { for (const m of body.items) handleLeads(st, 'POST', m.id, 'queue', { ...m, first: body.items.length === 1 }, now, log); log(st, now, 'Leads Hunter', `Approved ${body.items.length} email${body.items.length === 1 ? '' : 's'}`); return {}; }
+  if (route === 'POST queue') { for (const m of body.items) handleLeads(st, 'POST', m.id, 'queue', { ...m, first: body.items.length === 1 }, now, log); log(st, now, 'Leads Hunter', `Approved ${body.items.length} message${body.items.length === 1 ? '' : 's'}`); return {}; }
   if (route === 'POST pipeline') {
     const p = st.pipeline, { key, value } = body;
     if (key === 'registry') { if (value && !registryFresh(value, now.day)) throw new Error('Use a date in the last 30 days'); p.registry = value; return {}; }
-    if (!['add', 'ask', 'follow', 'report'].includes(key)) throw new Error('Unknown agent');
+    if (!['add', 'ask', 'follow', 'report', 'greet'].includes(key)) throw new Error('Unknown agent');
     if (value && (key === 'ask' || key === 'follow')) {
       if (!registryFresh(p.registry, now.day)) throw new Error('First fill in the date on which your list was checked against the National Opt-Out Registry');
       for (const k of key === 'ask' ? ['ask'] : ['yes', 'yes2', 'yes3']) st.leadTexts[k] = wording(st, k); // the agents send only words that were saved
     }
-    p[key] = Boolean(value); log(st, now, 'Leads Hunter', `Turned the ${{ add: 'Finder', ask: 'Sender', follow: 'Follow-up', report: 'Reporter' }[key]} agent ${value ? 'on' : 'off'}`);
+    if (key === 'greet') Object.assign(p, { greeting: AUTOMATIC.greeting[1], safety: SAFETY });
+    p[key] = Boolean(value); log(st, now, 'Leads Hunter', `Turned the ${{ add: 'Finder', ask: 'Sender', follow: 'Follow-up', report: 'Reporter', greet: 'Receptionist' }[key]} agent ${value ? 'on' : 'off'}`);
     return {};
   }
   if (route === 'DELETE matters') { const m = find(st.matters); st.matters = st.matters.filter((x) => x !== m); return {}; }

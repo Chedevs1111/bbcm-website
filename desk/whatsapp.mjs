@@ -1,6 +1,6 @@
 /**
  * The WhatsApp side of the desk: what a message wants, the reply to prepare, the follow-ups, and who could take a matter.
- * No page code here, so every rule can be tested. Nothing is sent from here: a person presses send in WhatsApp.
+ * No page code here, so every rule can be tested. Nothing is sent from here: a person presses send, or whatsapp.php does it once WhatsApp is connected.
  */
 import { conflicts, slotText } from './enquiries.mjs';
 
@@ -21,7 +21,7 @@ export const QUICK = {
   hours: ['Hours and video', /\b(hours|open|closed|address|office|online|video|remote)\b/i, 'We work on weekdays, by phone and video, so nobody has to travel. Our next open day is {next}.'],
   refer: ['Refer a matter', /^\W*1\W*$|\b(mediat\w*|refer\w*|dispute|settle\w*|divorce|maintenance|children)\b/i, 'Thank you. To set up a mediation, please send us the names of both sides, who represents each of them, the court and case number if there is one, and what is in dispute. We check for conflicts first and then reply about the next step.'],
 };
-const SAFETY = 'If anyone is in danger, please call the police on 10111 now, or the Gender-Based Violence Command Centre on 0800 428 428, day and night. When you are safe, tell us the best way to reach you.';
+export const SAFETY = 'If anyone is in danger, please call the police on 10111 now, or the Gender-Based Violence Command Centre on 0800 428 428, day and night. When you are safe, tell us the best way to reach you.';
 
 export function fill(text, open) {
   const next = open[0] ? slotText(open[0]).split(' at ')[0] : 'our next open day';
@@ -41,6 +41,9 @@ export const FOLLOW = [
   [3, 'We have not heard from you yet. If it helps, we can call you or meet by video.'],
   [5, 'This is our last message about your enquiry. We will close it for now. You are welcome to contact us again at any time.'],
 ];
+
+/** Meta lets a business write freely for 24 hours after someone's message. After that only this approved text may go; the same words are in whatsapp.php. */
+export const LATER = (name) => `Good day ${name}, this is BBM Legal. You contacted us about a matter. Would you still like us to help? Please reply to this message.`;
 
 const low = (v) => String(v ?? '').toLowerCase().trim();
 const words = (v) => low(v).split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
